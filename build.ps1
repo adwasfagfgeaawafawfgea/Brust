@@ -7,7 +7,8 @@ if (-not (Get-Command x86_64-w64-mingw32-clang -ErrorAction SilentlyContinue)) {
 }
 Push-Location $root
 try {
-    cmd /c "cargo build --release 2>&1"
+    $hide = "target.x86_64-pc-windows-gnullvm.rustflags=['--remap-path-prefix=$env:USERPROFILE=~']"
+    cmd /c "cargo build --release --config `"$hide`" 2>&1"
     if ($LASTEXITCODE -ne 0) { throw "build failed" }
 }
 finally { Pop-Location }

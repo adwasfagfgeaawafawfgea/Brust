@@ -37,7 +37,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_TRACKING_PREVENTION_LEVEL, COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED, COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BASIC,
     COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT,
 };
-use webview2_com::{take_pwstr, FaviconChangedEventHandler, HistoryChangedEventHandler, IsDocumentPlayingAudioChangedEventHandler};
+use webview2_com::{take_pwstr, FaviconChangedEventHandler, HistoryChangedEventHandler, IsDocumentPlayingAudioChangedEventHandler, WebMessageReceivedEventHandler};
 use windows::core::{Interface, PWSTR};
 use windows::Win32::Foundation::BOOL;
 use windows::Win32::System::WinRT::EventRegistrationToken;
@@ -756,16 +756,26 @@ impl App {
                 let _ = p3.send_event(Ev::NewWindow(url, private));
                 false
             })
-            .with_ipc_handler(move |req: Request<String>| {
-                let u = req.uri();
-                let trusted = (u.scheme_str() == Some("rb") || u.scheme_str() == Some("http")) && matches!(u.host(), Some("rb.localhost") | Some("app"));
-                let _ = p4.send_event(Ev::Page(id, req.body().clone(), trusted));
-            })
             .build_as_child(&self.window);
         let view = built.ok()?;
         if let Some(c) = core_of(&view) {
             unsafe {
                 let mut token = EventRegistrationToken::default();
+                let _ = c.add_WebMessageReceived(
+                    &WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+                        let Some(args) = args else { return Ok(()) };
+                        let mut s = PWSTR::null();
+                        let src = if args.Source(&mut s).is_ok() { take_pwstr(s) } else { String::new() };
+                        let mut m = PWSTR::null();
+                        if args.TryGetWebMessageAsString(&mut m).is_err() {
+                            return Ok(());
+                        }
+                        let body = take_pwstr(m);
+                        let _ = p4.send_event(Ev::Page(id, body, ipc_trusted(&src)));
+                        Ok(())
+                    })),
+                    &mut token,
+                );
                 if let Ok(rx) = c.GetDevToolsProtocolEventReceiver(windows::core::w!("Network.loadingFailed")) {
                     let (cnt, all) = (shield.clone(), self.core.ads.clone());
                     let _ = rx.add_DevToolsProtocolEventReceived(
@@ -1375,7 +1385,12 @@ impl App {
         let size = self.mini_win.inner_size().to_logical::<f64>(s);
         let _ = v.set_bounds(Self::rect(MINI_EDGE, MINI_EDGE, size.width - MINI_EDGE * 2.0, size.height - MINI_EDGE * 2.0));
         let _ = v.set_visible(true);
-        let _ = v.evaluate_script(ui::MINI_ON);
+        let p = self.proxy.clone();
+        let _ = v.evaluate_script_with_callback(ui::MINI_ON, move |r| {
+            if r.trim() != "true" {
+                let _ = p.send_event(Ev::Open(format!("--cmd:minifail:{}", id)));
+            }
+        });
         if let Some(m) = self.window.current_monitor() {
             let (mp, ms) = (m.position(), m.size());
             let outer = self.mini_win.outer_size();
@@ -2214,6 +2229,10 @@ impl App {
                 let _ = v.evaluate_script_with_callback(js, move |r| {
                     let _ = std::fs::write(dir.join("eval.txt"), r);
                 });
+            }
+        } else if let Some(id) = m.strip_prefix("minifail:").and_then(|s| s.parse::<u32>().ok()) {
+            if self.mini == Some(id) {
+                self.mini_exit(false);
             }
         } else if let Some(i) = m.strip_prefix("tab:").and_then(|s| s.parse().ok()) {
             self.pop_hide();
@@ -3514,6 +3533,14 @@ impl App {
     }
 }
 
+fn ipc_trusted(src: &str) -> bool {
+    let Some((scheme, rest)) = src.split_once("://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or("");
+    let host = host.split(':').next().unwrap_or("").to_ascii_lowercase();
+    (scheme.eq_ignore_ascii_case("rb") || scheme.eq_ignore_ascii_case("http")) && (host == "rb.localhost" || host == "app")
+}
+
 fn qr_svg(text: &str) -> Option<String> {
     let code = qrcode::QrCode::with_error_correction_level(text.as_bytes(), qrcode::EcLevel::M).ok()?;
     let w = code.width();
@@ -3578,6 +3605,13 @@ fn build_retry<F: FnMut() -> wry::Result<WebView>>(mut f: F) -> WebView {
 }
 
 fn main() {
+    std::panic::set_hook(Box::new(|info| {
+        use std::io::Write;
+        let bt = std::backtrace::Backtrace::force_capture();
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(sys::data_dir().join("crash.log")) {
+            let _ = writeln!(f, "{} {}\n{}\n", store::now(), info, bt);
+        }
+    }));
     let args: Vec<String> = std::env::args().skip(1).collect();
     if !args.iter().any(|a| a == "--install" || a == "--uninstall") {
         sys::prepare_loader();
@@ -3750,12 +3784,14 @@ fn main() {
         .with_visible(false)
         .with_background_color((0, 0, 0, 255))
         .with_inner_size(LogicalSize::new(448.0, 252.0))
-        .with_min_inner_size(LogicalSize::new(256.0, 144.0));
+        .with_min_inner_size(LogicalSize::new(256.0, 144.0))
+        .with_maximizable(false);
     if let Ok(icon) = Icon::from_resource(1, None) {
         mwb = mwb.with_window_icon(Some(icon));
     }
     let mini_win = mwb.build(&event_loop).expect("mini");
     sys::style_window(mini_win.hwnd());
+    sys::tool_window(mini_win.hwnd());
 
     let mut ctx = WebContext::new(Some(data.clone()));
     let pui = proxy.clone();
@@ -3986,4 +4022,23 @@ fn main() {
             *flow = ControlFlow::Exit;
         }
     });
+}
+
+#[cfg(test)]
+mod ipc_tests {
+    use super::ipc_trusted;
+
+    #[test]
+    fn trusted_sources() {
+        assert!(ipc_trusted("http://rb.localhost/settings"));
+        assert!(ipc_trusted("http://RB.localhost:80/newtab?x=1"));
+        assert!(ipc_trusted("rb://app/x"));
+        assert!(!ipc_trusted("https://rb.localhost/settings"));
+        assert!(!ipc_trusted("http://rb.localhost.evil.com/"));
+        assert!(!ipc_trusted("http://evil.com/rb.localhost"));
+        assert!(!ipc_trusted("http://rb.localhost@evil.com/"));
+        assert!(!ipc_trusted("file:///C:/x.html"));
+        assert!(!ipc_trusted("about:blank"));
+        assert!(!ipc_trusted(""));
+    }
 }

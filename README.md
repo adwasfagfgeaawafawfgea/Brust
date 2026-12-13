@@ -47,11 +47,12 @@ On first run, Brust asks whether to install itself for your user. Installing add
 - Imports sign-ins, history and bookmarks from LibreWolf, Firefox, Waterfox, Floorp, Zen, Mullvad Browser, Chrome, Edge, Brave, Vivaldi, Opera and Opera GX.
 - Split view shows two tabs side by side, with a draggable divider.
 - Hover over a tab to see a preview of the page.
+- Sign in with Google, Apple, Microsoft, Discord and other accounts in a proper popup window, as on any other browser.
+- Updates itself: when a new release is published here, Brust downloads it in the background (checking its SHA-256), then asks you to restart. You can turn this off in Settings > About.
 - Pin tabs from the right-click menu. Pinned tabs stay on the left, survive Close other tabs, and come back every time Brust starts.
 - Right-click a tab to make a QR code of its address. Scan it with a phone to open the same page, or save it as an image.
 - A downloads button next to the VPN button shows progress. Its list has pause, resume, cancel and retry, and keeps your past downloads.
 - Brust Wrapped: every December, a look back at your year: time spent, top sites, your browsing hours, ads blocked and achievements. It stays on your computer.
-- Mini player: a video keeps playing in a small window in the corner when you switch tabs.
 - Extensions from the Chrome Web Store: open an extension there and press Add to Brust.
 - Live wallpapers and widgets on the new tab page, a recently closed list, and achievements.
 - Any font for the browser (including your own font files), optionally on websites too, and a custom cursor.

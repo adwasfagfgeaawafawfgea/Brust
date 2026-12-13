@@ -4,6 +4,7 @@
 mod adblock;
 mod discord;
 mod downloads;
+mod updater;
 mod extstore;
 mod guard;
 mod import;
@@ -54,7 +55,6 @@ const BAR_H: f64 = 85.0;
 const BM_H: f64 = 32.0;
 const EDGE: f64 = 5.0;
 const SPLIT_GAP: f64 = 6.0;
-const MINI_EDGE: f64 = 3.0;
 const INTERNAL: &str = "http://rb.localhost/";
 const NEWTAB: &str = "http://rb.localhost/newtab";
 const BASE_ARGS: &str = "--process-per-site --disable-features=msWebOOUI,msPdfOOUI,SpareRendererForSitePerProcess";
@@ -99,13 +99,14 @@ pub enum Ev {
     DlState(u64, String, String, i64),
     Thumb(u32, bool),
     Capture(u32),
+    Update(String, u8),
 }
 
 const SETTING_KEYS: &[&str] = &[
     "identity", "theme", "accent", "bookmarksBar", "forceDark", "adblock", "cosmetic", "youtube", "vpn", "country", "proxy", "search", "startup", "tracking",
     "httpsOnly", "stripTracking", "gpc", "fingerprint", "webrtc", "block3p", "clearOnExit", "historyOnExit", "seasonal", "logoColor", "tabSearch", "smoothScroll",
     "verticalTabs", "compact", "closeLast", "spellcheck", "smartscreen", "blockTelemetry", "cookieBanners", "clipGuard", "breachCheck", "lookalike", "forgetSites",
-    "miniPlayer", "uiFont", "pageFont", "cursor", "discordRpc", "discordId", "discordText", "discordState", "achievements",
+    "uiFont", "pageFont", "cursor", "discordRpc", "discordId", "discordText", "discordState", "achievements", "autoUpdate",
 ];
 
 struct Closed {
@@ -172,8 +173,6 @@ struct App {
     split_ratio: f64,
     split_drag: bool,
     split_hover: bool,
-    mini: Option<u32>,
-    mini_win: Window,
     dls: Vec<downloads::Dl>,
     dl_ops: downloads::Ops,
     dl_seq: u64,
@@ -753,6 +752,9 @@ impl App {
                 let _ = p2.send_event(Ev::Load(id, matches!(ev, PageLoadEvent::Started), url));
             })
             .with_new_window_req_handler(move |url| {
+                if auth_popup(&url) {
+                    return true;
+                }
                 let _ = p3.send_event(Ev::NewWindow(url, private));
                 false
             })
@@ -1083,7 +1085,7 @@ impl App {
         let mut sleepers = Vec::new();
         for t in &self.tabs {
             let paired = self.split.map(|(a, b)| t.id == a || t.id == b).unwrap_or(false);
-            if Some(t.id) == active || t.audio || paired || Some(t.id) == self.mini || self.asleep.contains(&t.id) || t.view.is_none() || is_internal(&t.url) {
+            if Some(t.id) == active || t.audio || paired || self.asleep.contains(&t.id) || t.view.is_none() || is_internal(&t.url) {
                 continue;
             }
             let idle = self.seen.get(&t.id).map(|s| now.duration_since(*s)).unwrap_or(Duration::from_secs(0));
@@ -1141,7 +1143,16 @@ impl App {
             }
         };
         let used_spare = view.is_some() && self.spare.is_none() && is_newtab(url) && !private && !lazy;
-        let fav = if is_internal(url) { self.core.logo.clone() } else { String::new() };
+        let fav = if is_internal(url) {
+            self.core.logo.clone()
+        } else {
+            let host = host_of(url);
+            let ok = !private && !host.is_empty() && host.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-');
+            match ok.then(|| std::fs::read(self.core.store.borrow().dir.join("favs").join(format!("{}.png", host))).ok()).flatten() {
+                Some(png) if png.len() < 60_000 => format!("data:image/png;base64,{}", base64(&png)),
+                _ => String::new(),
+            }
+        };
         let at = at.min(self.tabs.len());
         self.tabs.insert(
             at,
@@ -1180,10 +1191,6 @@ impl App {
         if i >= self.tabs.len() {
             return;
         }
-        let leaving = self.cur().filter(|t| t.video && t.view.is_some()).map(|t| t.id);
-        if self.mini == Some(self.tabs[i].id) {
-            self.mini_exit(false);
-        }
         self.ensure_view(i);
         self.active = i;
         let tid = self.tabs[i].id;
@@ -1193,12 +1200,6 @@ impl App {
                 if let Some(j) = self.tabs.iter().position(|t| t.id == other) {
                     self.ensure_view(j);
                 }
-            }
-        }
-        if let Some(old) = leaving {
-            let in_pair = self.split.map(|(a, b)| (old == a || old == b) && (tid == a || tid == b)).unwrap_or(false);
-            if old != tid && !in_pair && self.mini.is_none() && self.core.store.borrow().b("miniPlayer") {
-                self.mini_enter(old);
             }
         }
         let now = std::time::Instant::now();
@@ -1217,9 +1218,6 @@ impl App {
         let rects = pair.map(|_| self.split_rects());
         for (k, t) in self.tabs.iter().enumerate() {
             let Some(v) = t.view.as_ref() else { continue };
-            if Some(t.id) == self.mini {
-                continue;
-            }
             let side = match (pair, rects) {
                 (Some((a, _)), Some((ra, _, _))) if t.id == a => Some(ra),
                 (Some((_, b)), Some((_, rb, _))) if t.id == b => Some(rb),
@@ -1257,10 +1255,6 @@ impl App {
         if self.split.map(|(a, b)| a == t.id || b == t.id).unwrap_or(false) {
             self.split = None;
         }
-        if self.mini == Some(t.id) {
-            self.mini = None;
-            let _ = self.mini_win.set_visible(false);
-        }
         self.remember_closed(&t);
         drop(t);
         self.check_forget();
@@ -1282,10 +1276,6 @@ impl App {
         let alive: HashSet<u32> = self.tabs.iter().map(|t| t.id).collect();
         if self.split.map(|(a, b)| !alive.contains(&a) || !alive.contains(&b)).unwrap_or(false) {
             self.split = None;
-        }
-        if self.mini.map(|m| !alive.contains(&m)).unwrap_or(false) {
-            self.mini = None;
-            sys::hide(self.mini_win.hwnd());
         }
         self.mru.retain(|x| alive.contains(x));
         self.check_forget();
@@ -1376,56 +1366,6 @@ impl App {
         }
     }
 
-    fn mini_enter(&mut self, id: u32) {
-        let Some(v) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.view.as_ref()) else { return };
-        if v.reparent(self.mini_win.hwnd()).is_err() {
-            return;
-        }
-        let s = self.mini_win.scale_factor();
-        let size = self.mini_win.inner_size().to_logical::<f64>(s);
-        let _ = v.set_bounds(Self::rect(MINI_EDGE, MINI_EDGE, size.width - MINI_EDGE * 2.0, size.height - MINI_EDGE * 2.0));
-        let _ = v.set_visible(true);
-        let p = self.proxy.clone();
-        let _ = v.evaluate_script_with_callback(ui::MINI_ON, move |r| {
-            if r.trim() != "true" {
-                let _ = p.send_event(Ev::Open(format!("--cmd:minifail:{}", id)));
-            }
-        });
-        if let Some(m) = self.window.current_monitor() {
-            let (mp, ms) = (m.position(), m.size());
-            let outer = self.mini_win.outer_size();
-            let x = mp.x + ms.width as i32 - outer.width as i32 - (24.0 * s) as i32;
-            let y = mp.y + ms.height as i32 - outer.height as i32 - (72.0 * s) as i32;
-            if !self.mini_win.is_visible() {
-                self.mini_win.set_outer_position(PhysicalPosition::new(x, y));
-            }
-        }
-        sys::show_noactivate(self.mini_win.hwnd());
-        self.mini = Some(id);
-        self.bump("mini", 1);
-    }
-
-    fn mini_exit(&mut self, select: bool) {
-        let Some(id) = self.mini.take() else { return };
-        sys::hide(self.mini_win.hwnd());
-        let Some(i) = self.tabs.iter().position(|t| t.id == id) else { return };
-        if let Some(v) = self.tabs[i].view.as_ref() {
-            let _ = v.reparent(self.window.hwnd());
-            let _ = v.evaluate_script(ui::MINI_OFF);
-            let _ = v.set_visible(false);
-        }
-        if select {
-            self.window.set_minimized(false);
-            self.window.set_focus();
-            self.select(i);
-        }
-    }
-
-    fn mini_layout(&self) {
-        let Some(v) = self.mini.and_then(|id| self.tabs.iter().find(|t| t.id == id)).and_then(|t| t.view.as_ref()) else { return };
-        let size = self.mini_win.inner_size().to_logical::<f64>(self.mini_win.scale_factor());
-        let _ = v.set_bounds(Self::rect(MINI_EDGE, MINI_EDGE, size.width - MINI_EDGE * 2.0, size.height - MINI_EDGE * 2.0));
-    }
 
     fn split_mouse_move(&mut self, px: f64, py: f64) {
         if self.split_live().is_none() {
@@ -1470,7 +1410,7 @@ impl App {
             return;
         }
         let Some(cur) = self.cur().map(|t| t.id) else { return };
-        let partner = self.mru.iter().rev().copied().find(|x| *x != cur && Some(*x) != self.mini && self.tabs.iter().any(|t| t.id == *x));
+        let partner = self.mru.iter().rev().copied().find(|x| *x != cur && self.tabs.iter().any(|t| t.id == *x));
         let pid = match partner {
             Some(p) => p,
             None => {
@@ -1484,9 +1424,6 @@ impl App {
     fn split_with(&mut self, left: u32, right: u32) {
         if left == right {
             return;
-        }
-        if self.mini == Some(right) || self.mini == Some(left) {
-            self.mini_exit(false);
         }
         self.split = Some((left, right));
         self.bump("splits", 1);
@@ -1594,7 +1531,6 @@ impl App {
             .iter()
             .map(|t| {
                 let sp = pair.map(|(a, b)| t.id == a || t.id == b).unwrap_or(false);
-                let mi = self.mini == Some(t.id);
                 let title = if !t.title.is_empty() && !t.title.starts_with("http://rb.") {
                     t.title.clone()
                 } else if is_newtab(&t.url) {
@@ -1602,7 +1538,7 @@ impl App {
                 } else {
                     display_url(&t.url)
                 };
-                json!({"t": title, "f": t.fav, "l": t.loading, "p": t.private, "a": t.audio, "m": t.muted, "s": sp, "mi": mi, "pn": t.pinned})
+                json!({"t": title, "f": t.fav, "l": t.loading, "p": t.private, "a": t.audio, "m": t.muted, "s": sp, "pn": t.pinned})
             })
             .collect();
         let t = self.cur();
@@ -1800,7 +1736,6 @@ impl App {
                     {"id": "t_mute", "l": if muted { "Unmute site" } else { "Mute site" }, "i": if muted { "\u{E767}" } else { "\u{E74F}" }},
                     {"id": "t_bm", "l": "Bookmark this tab", "i": "\u{E734}"},
                     split_item,
-                    {"id": "t_mini", "l": "Open in mini player", "i": "\u{E8B2}"},
                     {"id": "t_qr", "l": "Generate QR code", "i": "\u{ED14}"},
                     {"id": "t_copy", "l": "Copy link", "i": "\u{E71B}"},
                     {"sep": 1},
@@ -2090,20 +2025,11 @@ impl App {
             }
             "achievements" => self.open_internal("achievements"),
             "extensions" => self.open_internal("settings#extensions"),
-            "minicur" => {
-                if let Some(id) = self.cur().map(|t| t.id) {
-                    if self.mini.is_some() {
-                        self.mini_exit(false);
-                    }
-                    let next = self.mru.iter().rev().copied().find(|x| *x != id && self.tabs.iter().any(|t| t.id == *x));
-                    self.mini_enter(id);
-                    match next.and_then(|n| self.tabs.iter().position(|t| t.id == n)) {
-                        Some(i) => self.select(i),
-                        None => self.new_tab(NEWTAB, false),
-                    }
-                }
-            }
             "closecur" => self.close(self.active),
+            "update:restart" => {
+                self.restart = true;
+                self.quit = true;
+            }
             "next" if !self.tabs.is_empty() => self.select((self.active + 1) % self.tabs.len()),
             "prev" if !self.tabs.is_empty() => self.select((self.active + self.tabs.len() - 1) % self.tabs.len()),
             "focus" => {
@@ -2230,10 +2156,7 @@ impl App {
                     let _ = std::fs::write(dir.join("eval.txt"), r);
                 });
             }
-        } else if let Some(id) = m.strip_prefix("minifail:").and_then(|s| s.parse::<u32>().ok()) {
-            if self.mini == Some(id) {
-                self.mini_exit(false);
-            }
+
         } else if let Some(i) = m.strip_prefix("tab:").and_then(|s| s.parse().ok()) {
             self.pop_hide();
             self.select(i);
@@ -2318,7 +2241,7 @@ impl App {
         }
         let visible = self.cur().map(|t| t.id) == Some(id) || self.split_live().map(|(a, b)| a == id || b == id).unwrap_or(false);
         let Some(t) = self.tabs.iter().find(|t| t.id == id) else { return };
-        if !visible || t.private || t.loading || self.mini == Some(id) {
+        if !visible || t.private || t.loading {
             return;
         }
         let Some(v) = t.view.as_ref() else { return };
@@ -2801,17 +2724,6 @@ impl App {
                     _ => self.split_toggle(),
                 }
             }
-            ("tab", "t_mini") => {
-                if ctx == self.active {
-                    self.command("minicur");
-                } else if let Some(id) = self.tabs.get(ctx).map(|t| t.id) {
-                    if self.mini.is_some() {
-                        self.mini_exit(false);
-                    }
-                    self.ensure_view(ctx);
-                    self.mini_enter(id);
-                }
-            }
             ("bm", _) => {
                 let bm = self.core.store.borrow().bookmarks.get(ctx).map(|b| b.url.clone());
                 if let Some(u) = bm {
@@ -2863,7 +2775,6 @@ impl App {
                     self.check_forget();
                 }
                 "discordRpc" | "discordId" | "discordText" | "discordState" => self.presence(),
-                "miniPlayer" if v == json!(false) => self.mini_exit(false),
                 "bookmarksBar" => {
                     self.layout();
                     self.sync();
@@ -2951,6 +2862,11 @@ impl App {
             let _ = std::process::Command::new("explorer.exe").arg("ms-settings:defaultapps?registeredAppUser=Brust").spawn();
         } else if m == "downloads" {
             self.command("downloads");
+        } else if m == "update" {
+            let store = self.core.store.borrow();
+            updater::check(net::Route::new(&store.s("vpn"), &store.s("proxy")), store.dir.clone(), self.proxy.clone(), true);
+            drop(store);
+            self.toast("Checking for updates\u{2026}");
         } else if m == "datafolder" {
             let d = self.core.store.borrow().dir.clone();
             sys::open_path(&d);
@@ -3098,22 +3014,6 @@ impl App {
         } else if let Some(v) = m.strip_prefix("vid:") {
             if let Some(t) = self.tabs.iter_mut().find(|t| t.id == id) {
                 t.video = v == "1";
-            }
-        } else if let Some(a) = m.strip_prefix("mini:") {
-            if self.mini == Some(id) {
-                match a {
-                    "back" => self.mini_exit(true),
-                    "close" => {
-                        if let Some(v) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.view.as_ref()) {
-                            let _ = v.evaluate_script("document.querySelectorAll('video').forEach(v=>v.pause())");
-                        }
-                        self.mini_exit(false);
-                    }
-                    "drag" => {
-                        let _ = self.mini_win.drag_window();
-                    }
-                    _ => {}
-                }
             }
         } else if let Some(eid) = m.strip_prefix("ext:add:") {
             let on_store = self.tabs.iter().find(|t| t.id == id).map(|t| t.url.starts_with("https://chromewebstore.google.com/")).unwrap_or(false);
@@ -3395,6 +3295,16 @@ impl App {
                 self.panel_refresh("dl");
             }
             Ev::Capture(id) => self.capture(id),
+            Ev::Update(tag, st) => {
+                let js = match st {
+                    0 => format!("utoast({},'')", Value::String(format!("Updating Brust to {}\u{2026}", tag))),
+                    1 => format!("utoast({},'Restart')", Value::String(format!("Brust {} is ready", tag))),
+                    2 => format!("utoastHide();toast({})", Value::String("The update didn't finish. Brust will try again later".into())),
+                    3 => format!("toast({})", Value::String("Couldn't reach GitHub to check for updates".into())),
+                    _ => format!("toast({})", Value::String(format!("Brust is up to date (v{})", tag))),
+                };
+                let _ = self.bar.evaluate_script(&js);
+            }
             Ev::Thumb(id, ok) => {
                 let dir = self.core.store.borrow().dir.join("thumbs");
                 let tmp = dir.join(format!("{}.tmp", id));
@@ -3409,8 +3319,7 @@ impl App {
             }
             Ev::Sweep => {
                 self.sleep_tabs();
-                let watching = self.mini.is_some() && self.mini_win.is_visible();
-                if (sys::is_foreground(self.window.hwnd()) && !self.window.is_minimized()) || watching {
+                if sys::is_foreground(self.window.hwnd()) && !self.window.is_minimized() {
                     self.bump("minutes", 1);
                 }
                 if let Some(id) = self.cur().map(|t| t.id) {
@@ -3531,6 +3440,38 @@ impl App {
         let dir = self.core.store.borrow().dir.clone();
         let _ = std::fs::write(dir.join("window.txt"), format!("{} {} {} {} {}", p.x, p.y, s.width, s.height, max as u8));
     }
+}
+
+fn auth_popup(url: &str) -> bool {
+    if url == "about:blank" {
+        return true;
+    }
+    let Some((scheme, rest)) = url.split_once("://") else { return false };
+    if !scheme.eq_ignore_ascii_case("https") {
+        return false;
+    }
+    let (host, path) = match rest.find(['/', '?', '#']) {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, ""),
+    };
+    let host = host.rsplit('@').next().unwrap_or("").split(':').next().unwrap_or("").to_ascii_lowercase();
+    let path = path.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
+    const HOSTS: &[&str] = &[
+        "accounts.google.com", "accounts.youtube.com", "appleid.apple.com", "login.microsoftonline.com", "login.live.com",
+        "login.microsoft.com", "id.twitch.tv", "accounts.spotify.com", "login.yahoo.com", "auth.riotgames.com",
+        "account.xbox.com", "api.login.yahoo.com", "www.paypal.com", "checkout.paypal.com", "js.stripe.com", "hooks.stripe.com",
+    ];
+    if HOSTS.contains(&host.as_str()) || host.ends_with(".auth0.com") || host.ends_with(".okta.com") || host.ends_with(".b2clogin.com") {
+        return true;
+    }
+    let hostp = |h: &str, p: &str| (host == h || host.ends_with(&format!(".{}", h))) && path.starts_with(p);
+    if hostp("discord.com", "/oauth2") || hostp("discord.com", "/api/oauth2") || hostp("github.com", "/login") || hostp("steamcommunity.com", "/openid")
+        || hostp("facebook.com", "/dialog") || hostp("facebook.com", "/v") || hostp("facebook.com", "/login") || hostp("x.com", "/i/oauth2")
+        || hostp("twitter.com", "/i/oauth2") || hostp("twitter.com", "/oauth") || hostp("roblox.com", "/oauth")
+    {
+        return true;
+    }
+    ["/oauth", "/oauth2/", "/authorize", "/openid", "/sso/", "/saml"].iter().any(|k| path.starts_with(k) || path.contains(&format!("{}", k)) && path.contains("auth"))
 }
 
 fn ipc_trusted(src: &str) -> bool {
@@ -3775,23 +3716,6 @@ fn main() {
     sys::style_window(pop_win.hwnd());
     sys::watch_activation(window.hwnd(), 0);
     sys::watch_activation(pop_win.hwnd(), 1);
-    let mut mwb = WindowBuilder::new()
-        .with_title("Brust mini player")
-        .with_decorations(false)
-        .with_undecorated_shadow(true)
-        .with_always_on_top(true)
-        .with_skip_taskbar(true)
-        .with_visible(false)
-        .with_background_color((0, 0, 0, 255))
-        .with_inner_size(LogicalSize::new(448.0, 252.0))
-        .with_min_inner_size(LogicalSize::new(256.0, 144.0))
-        .with_maximizable(false);
-    if let Ok(icon) = Icon::from_resource(1, None) {
-        mwb = mwb.with_window_icon(Some(icon));
-    }
-    let mini_win = mwb.build(&event_loop).expect("mini");
-    sys::style_window(mini_win.hwnd());
-    sys::tool_window(mini_win.hwnd());
 
     let mut ctx = WebContext::new(Some(data.clone()));
     let pui = proxy.clone();
@@ -3880,8 +3804,6 @@ fn main() {
         split_ratio,
         split_drag: false,
         split_hover: false,
-        mini: None,
-        mini_win,
         dls: downloads::load(&data),
         dl_ops: Rc::new(RefCell::new(std::collections::HashMap::new())),
         dl_seq: 0,
@@ -3948,6 +3870,13 @@ fn main() {
         fetch_daily(data.clone(), proxy.clone());
     }
     let _ = std::fs::remove_dir_all(data.join("thumbs"));
+    updater::cleanup();
+    {
+        let store = app.core.store.borrow();
+        if updater::allowed() && store.cfg["autoUpdate"].as_bool() != Some(false) && updater::due(&store.dir) {
+            updater::check(net::Route::new(&store.s("vpn"), &store.s("proxy")), store.dir.clone(), app.proxy.clone(), false);
+        }
+    }
     app.check_forget();
     app.presence();
     app.schedule_warm();
@@ -3962,7 +3891,6 @@ fn main() {
     }
 
     let main_id = app.window.id();
-    let mini_id = app.mini_win.id();
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
         match event {
@@ -3979,11 +3907,6 @@ fn main() {
                 WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => app.split_mouse_button(state == ElementState::Pressed),
                 _ => {}
             },
-            Event::WindowEvent { window_id, event, .. } if window_id == mini_id => match event {
-                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => app.mini_layout(),
-                WindowEvent::CloseRequested => app.mini_exit(false),
-                _ => {}
-            },
             Event::UserEvent(ev) => {
                 app.handle(ev);
                 app.presence();
@@ -3992,7 +3915,6 @@ fn main() {
         }
         if app.quit && !app.done {
             app.done = true;
-            app.mini_exit(false);
             app.flush_stats();
             let dirty: Vec<String> = app.forget_dirty.drain().collect();
             for d in dirty {
@@ -4040,5 +3962,26 @@ mod ipc_tests {
         assert!(!ipc_trusted("file:///C:/x.html"));
         assert!(!ipc_trusted("about:blank"));
         assert!(!ipc_trusted(""));
+    }
+}
+
+#[cfg(test)]
+mod popup_tests {
+    use super::auth_popup;
+
+    #[test]
+    fn sign_in_popups() {
+        assert!(auth_popup("https://accounts.google.com/o/oauth2/v2/auth?client_id=x"));
+        assert!(auth_popup("https://accounts.google.com/gsi/select?x=1"));
+        assert!(auth_popup("https://appleid.apple.com/auth/authorize"));
+        assert!(auth_popup("https://discord.com/oauth2/authorize?client_id=1"));
+        assert!(auth_popup("https://github.com/login/oauth/authorize"));
+        assert!(auth_popup("https://example.com/oauth/authorize"));
+        assert!(auth_popup("about:blank"));
+        assert!(!auth_popup("https://www.youtube.com/watch?v=x"));
+        assert!(!auth_popup("https://example.com/article"));
+        assert!(!auth_popup("https://discord.com/channels/@me"));
+        assert!(!auth_popup("http://accounts.google.com/"));
+        assert!(!auth_popup("https://accounts.google.com.evil.com/"));
     }
 }

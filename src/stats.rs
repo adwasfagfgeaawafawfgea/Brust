@@ -24,7 +24,6 @@ pub const ACHIEVEMENTS: &[Ach] = &[
     Ach { id: "globetrotter", name: "Globetrotter", desc: "Use the VPN in 5 countries", icon: "\u{E909}", stat: "countries", goal: 5 },
     Ach { id: "hoarder", name: "Tab Hoarder", desc: "Have 50 tabs open at once", icon: "\u{E8A1}", stat: "maxtabs", goal: 50 },
     Ach { id: "splitbrain", name: "Split Brain", desc: "Use split view 10 times", icon: "\u{E89A}", stat: "splits", goal: 10 },
-    Ach { id: "multitasker", name: "Multitasker", desc: "Watch something in the mini player", icon: "\u{E8B2}", stat: "mini", goal: 1 },
     Ach { id: "nightowl", name: "Night Owl", desc: "Browse between 2 and 5 in the morning", icon: "\u{E708}", stat: "night", goal: 1 },
     Ach { id: "bodyguard", name: "Bodyguard", desc: "Brust stopped a fake site or a clipboard hijack", icon: "\u{E83D}", stat: "guard", goal: 1 },
     Ach { id: "safety", name: "Safety First", desc: "Check a password for leaks", icon: "\u{E8D7}", stat: "breach", goal: 1 },

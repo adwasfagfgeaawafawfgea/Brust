@@ -572,10 +572,3 @@ pub fn utc_offset_hours() -> i64 {
     let bias = tz.Bias + if r == 2 { tz.DaylightBias } else { 0 };
     -(bias as i64) / 60
 }
-pub fn tool_window(h: isize) {
-    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW};
-    unsafe {
-        let ex = GetWindowLongPtrW(hwnd(h), GWL_EXSTYLE);
-        SetWindowLongPtrW(hwnd(h), GWL_EXSTYLE, (ex | WS_EX_TOOLWINDOW.0 as isize) & !(WS_EX_APPWINDOW.0 as isize));
-    }
-}

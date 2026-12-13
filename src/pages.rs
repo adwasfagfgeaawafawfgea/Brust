@@ -644,7 +644,6 @@ function render(){let h='';
   row('Default browser','Open links from other apps in Brust','<button data-act="default">Make default</button>')+
   row('Downloads','See and open downloaded files','<button data-act="downloads">Show downloads</button>')+
   row('Bookmarks bar','Show your bookmarks under the address bar (Ctrl+Shift+B)',sw('bookmarksBar'))+
-  row('Mini player','When you leave a tab that is playing a video, it keeps playing in a small window in the corner',sw('miniPlayer'))+
   row('Achievement pop-ups','Show a message when you unlock an achievement','<a class="btn" href="/achievements">View all</a> '+sw('achievements'))+'</div>');
  h+=sec('look','Look and feel','Pick a theme, an accent colour and the colour of the Brust logo.',
   '<div class="card"><div class="themes">'+RB.themes.map(x=>'<div class="th'+(C.theme===x.id?' on':'')+'" data-th="'+x.id+'"><div class="pvw" style="background:'+x.bg+'"><i style="background:'+x.tab+'"></i><span style="background:'+x.tab+'"></span></div><div class="n" style="background:'+x.tab+';color:'+x.fg+'">'+x.name+'</div></div>').join('')+'</div>'+
@@ -705,6 +704,8 @@ function render(){let h='';
  const K=[['New tab','Ctrl','T'],['Reopen closed tab','Ctrl','Shift','T'],['Close tab','Ctrl','W'],['Next / previous tab','Ctrl','Tab'],['Go to tab 1 to 9','Ctrl','1–9'],['Duplicate tab','Alt','Shift','D'],['Mute tab','Ctrl','M'],['Focus address bar','Ctrl','L'],['Find on page','Ctrl','F'],['Reload, skipping the cache','Ctrl','Shift','R'],['Bookmark page','Ctrl','D'],['History','Ctrl','H'],['Downloads','Ctrl','J'],['Zoom in / out / reset','Ctrl','+ − 0'],['Full screen','F11']];
  h+=sec('keys','Shortcuts','','<div class="card keys">'+K.map(k=>'<div>'+k[0]+'</div><div>'+k.slice(1).map(x=>'<kbd>'+x+'</kbd>').join('')+'</div>').join('')+'</div>');
  h+=sec('about','About','','<div class="card"><div class="about"><img src="'+RB.logo+'"><div class="t"><b style="font-size:16px">Brust '+esc(RB.version)+'</b><small>Written in Rust. Pages run on Microsoft Edge WebView2 '+esc(RB.engine)+' (Chromium).</small></div></div>'+
+  row('Automatic updates','Download new versions of Brust from GitHub in the background',sw('autoUpdate'))+
+  row('Check for updates','','<button data-act="update">Check now</button>')+
   row('Data folder','Settings, history, bookmarks and backgrounds','<button data-act="datafolder">Open folder</button>')+'</div>');
  $('m').innerHTML=h;wireAll();filter()}
 function wireAll(){const m=$('m');
@@ -974,7 +975,7 @@ else{
  if(peak>=0)S.push({c:['#4338ca','#7c3aed','#db2777'],h:'<div class="k pop d1">Your browsing clock</div><div class="mid pop d2">You are a '+persona[0]+'</div><div class="sub pop d2">You browse the most around '+String(peak).padStart(2,'0')+':00.</div><div class="hours">'+H.map((v,i)=>'<i'+(i===peak?' class="pk"':'')+' style="height:'+(hmax?Math.max(3,v*100/hmax):3)+'%;transition-delay:'+(.3+i*.03)+'s"></i>').join('')+'</div><div class="hl"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div>'});
  if(busy){const [m,d]=busy[0].split('-').map(Number);const ds=new Date(Y,m-1,d).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});S.push({c:['#ee0979','#ff6a00','#ffd200'],h:'<div class="k pop d1">Your busiest day</div><div class="mid pop d2">'+esc(ds)+'</div><div class="sub pop d3">'+n(busy[1])+' pages in a single day.</div>'})}
  S.push({c:['#059669','#10b981','#0ea5e9'],h:'<div class="k pop d1">Brust had your back</div><div class="big pop d2">'+n(C.ads)+'</div><div class="sub pop d3">ads and trackers blocked'+(C.banners?', '+n(C.banners)+' cookie banners answered':'')+(C.guard?' and '+n(C.guard)+' threats stopped':'')+'.</div>'});
- const extra=[[C.downloads,'files downloaded'],[C.splits,'split views'],[C.mini,'mini player sessions'],[C.qr,'QR codes made'],[C.pins,'tabs pinned'],[W.countries,'VPN countries']].filter(x=>x[0]>0);
+ const extra=[[C.downloads,'files downloaded'],[C.splits,'split views'],[C.qr,'QR codes made'],[C.pins,'tabs pinned'],[W.countries,'VPN countries']].filter(x=>x[0]>0);
  if(extra.length>=2)S.push({c:['#8e2de2','#4a00e0','#ff5f6d'],h:'<div class="k pop d1">The little things</div><div class="grid">'+extra.slice(0,6).map((x,i)=>'<div class="cell pop d'+Math.min(4,i+1)+'"><b>'+n(x[0])+'</b><span>'+x[1]+'</span></div>').join('')+'</div>'});
  const A=W.ach||[];if(A.length)S.push({c:['#f12711','#f5af19','#7b5cff'],h:'<div class="k pop d1">Unlocked this year</div><div class="big pop d2">'+A.length+'<span style="font-size:.35em;opacity:.6"> / '+(W.achTotal||A.length)+'</span></div><div class="achs">'+A.map((a,i)=>'<div class="ach pop d3" title="'+esc(a.desc)+'"><i>'+a.icon+'</i>'+esc(a.name)+'</div>').join('')+'</div>'});
 }

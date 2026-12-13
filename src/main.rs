@@ -161,6 +161,7 @@ struct App {
     pop_pending: Option<bool>,
     pop_geom: (i32, i32, f64, bool),
     pop_ctx: usize,
+    was_min: bool,
     sugg: Vec<Sugg>,
     sugg_sel: i32,
     tabs: Vec<Tab>,
@@ -647,6 +648,25 @@ impl App {
         }
     }
 
+    fn min_check(&mut self) {
+        let m = self.window.is_minimized();
+        if m == self.was_min {
+            return;
+        }
+        self.was_min = m;
+        let cur = self.cur().map(|t| t.id);
+        let pair = self.split_live();
+        for t in &self.tabs {
+            let shown = Some(t.id) == cur || pair.map(|(a, b)| t.id == a || t.id == b).unwrap_or(false);
+            if let (true, Some(v)) = (shown, t.view.as_ref()) {
+                let _ = v.set_visible(!m);
+            }
+        }
+        if !m {
+            self.layout();
+        }
+    }
+
     fn cur(&self) -> Option<&Tab> {
         self.tabs.get(self.active)
     }
@@ -975,6 +995,10 @@ impl App {
     }
 
     fn start_import(&mut self, which: Option<&str>) {
+        self.start_import_only(which, None);
+    }
+
+    fn start_import_only(&mut self, which: Option<&str>, site: Option<String>) {
         let found = import::sources();
         let pick = match which {
             Some(w) => found.into_iter().find(|(n, _)| n == w),
@@ -988,7 +1012,18 @@ impl App {
         let data = self.core.store.borrow().dir.clone();
         let p = self.proxy.clone();
         std::thread::spawn(move || {
-            let r = import::run(&name, &profile, &data);
+            let mut r = import::run(&name, &profile, &data);
+            if let Some(site) = site {
+                let site = site.trim().trim_start_matches('.').to_ascii_lowercase();
+                r.cookies.retain(|c| {
+                    let h = c.host.trim_start_matches('.').to_ascii_lowercase();
+                    h == site || h.ends_with(&format!(".{}", site))
+                });
+                r.history.clear();
+                r.sites.clear();
+                r.bookmarks.clear();
+                r.passwords = 0;
+            }
             let _ = p.send_event(Ev::Imported(Box::new(r)));
         });
     }
@@ -2098,6 +2133,12 @@ impl App {
             }
             "esc_addr" => self.pop_hide(),
             "import" => self.start_import(None),
+            c if c.starts_with("importsite:") => {
+                let site = c["importsite:".len()..].to_string();
+                if !site.is_empty() && site.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-') {
+                    self.start_import_only(Some("LibreWolf"), Some(site));
+                }
+            }
             "vpnpanel" => {
                 let _ = self.bar.evaluate_script("document.getElementById('vpn').click()");
             }
@@ -3792,6 +3833,7 @@ fn main() {
         pop_pending: None,
         pop_geom: (0, 0, 280.0, false),
         pop_ctx: 0,
+        was_min: false,
         sugg: Vec::new(),
         sugg_sel: 0,
         tabs: Vec::new(),
@@ -3898,6 +3940,7 @@ fn main() {
                 WindowEvent::CloseRequested => app.quit = true,
                 WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
                     app.pop_hide();
+                    app.min_check();
                     app.layout();
                     app.sync();
                 }

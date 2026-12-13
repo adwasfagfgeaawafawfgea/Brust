@@ -193,7 +193,7 @@ html,body{height:100%;overflow:hidden}
 body{color:#fff}
 #bgl{position:fixed;inset:0;z-index:-2;background-size:cover;background-position:center;transition:filter .3s}
 #wrp{display:flex;justify-content:center}
-.wrp{display:inline-flex;align-items:center;gap:9px;margin-top:16px;height:38px;padding:0 7px 0 16px;border-radius:19px;color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;background:linear-gradient(100deg,#ff5f6d,#ffc371 25%,#7b5cff 50%,#22d3ee 75%,#ff5f6d);background-size:200% 100%;animation:wrpg 8s linear infinite;box-shadow:0 8px 30px #0006}
+.wrp{display:inline-flex;align-items:center;gap:9px;margin-top:16px;height:38px;padding:0 7px 0 16px;border-radius:19px;color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;background:linear-gradient(100deg,#ff5f6d,#ffc371 25%,#7b5cff 50%,#22d3ee 75%,#ff5f6d);box-shadow:0 8px 30px #0006}
 @keyframes wrpg{to{background-position:-200% 0}}
 .wrp #wx{width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:9px;background:#0003}
 .wrp #wx:hover{background:#0005}
@@ -220,7 +220,7 @@ body.showlogo #logo{display:block}
 #lights{position:fixed;left:0;right:0;top:0;height:64px;pointer-events:none;z-index:2;display:none}
 #lights.on{display:block}
 #lights svg{position:absolute;inset:0;width:100%;height:100%}
-.bulb{position:absolute;width:9px;height:14px;border-radius:45% 45% 50% 50%/40% 40% 60% 60%;animation:tw 2.4s ease-in-out infinite}
+.bulb{position:absolute;width:9px;height:14px;border-radius:45% 45% 50% 50%/40% 40% 60% 60%}.bulb.lo{opacity:.4}
 .bulb::before{content:"";position:absolute;left:2px;top:-4px;width:5px;height:5px;border-radius:1px;background:#55545c}
 .bulb::after{content:"";position:absolute;left:-9px;top:-6px;width:27px;height:27px;border-radius:50%;background:radial-gradient(closest-side,currentColor,transparent);opacity:.45;pointer-events:none}
 @keyframes tw{0%,100%{opacity:1}50%{opacity:.45}}
@@ -519,11 +519,11 @@ function season(d){const m=d.getMonth()+1,day=d.getDate(),y=d.getFullYear();
  if(m>=9&&m<=11)return{id:'autumn',text:'',lights:null,fx:'leaves'};
  if(m>=3&&m<=5)return{id:'spring',text:'',lights:null,fx:'petals'};
  return{id:'none',text:'',lights:null,fx:null}}
-let fxRun=0;
+let fxRun=0,fxGen=0;
 function extras(){const s=season(new Date()),on=S.seasonal!==false;
  
  const L=$('lights');L.classList.toggle('on',on&&!!s.lights);if(on&&s.lights)hang(s.lights);
- cancelAnimationFrame(fxRun);const cv=$('fx');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);if(on&&s.fx&&!matchMedia('(prefers-reduced-motion: reduce)').matches)particles(s.fx);
+ fxGen++;clearTimeout(fxRun);const cv=$('fx');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);if(on&&s.fx&&!matchMedia('(prefers-reduced-motion: reduce)').matches)particles(s.fx);
  const R=$('recent');R.classList.toggle('on',!!S.showRecent&&RB.recent&&RB.recent.length>0);
  if(S.showRecent&&RB.recent)R.innerHTML='<div class="h">Jump back in</div>'+RB.recent.map(r=>'<a class="rc" href="'+esc(r[1])+'" title="'+esc(r[0])+'"><img src="/fav/'+esc(r[2])+'" data-alt="'+esc(r[3]||('https://'+r[2]+'/favicon.ico'))+'"><div><b>'+esc(r[0])+'</b><small>'+esc(r[2])+'</small></div></a>').join('');
  R.querySelectorAll('img').forEach(i=>i.onerror=()=>{const h=i.closest('.rc').querySelector('small').textContent;if(i.dataset.alt){const a=i.dataset.alt;i.dataset.alt='';i.src=a;return}const s=document.createElement('span');s.className='rl';s.textContent=(h.replace(/^www\./,'')[0]||'?').toUpperCase();i.replaceWith(s)});
@@ -534,19 +534,20 @@ function extras(){const s=season(new Date()),on=S.seasonal!==false;
 function hang(colors){const L=$('lights'),w=innerWidth,seg=Math.max(160,Math.round(w/Math.round(w/220))),sag=20;let path='',bulbs='';
  for(let x=0;x<w;x+=seg){path+='M'+x+' 6 Q'+(x+seg/2)+' '+(6+sag*2)+' '+(x+seg)+' 6 '}
  let n=0;for(let x=18;x<w;x+=34){const t=(x%seg)/seg,y=6+sag*2*2*t*(1-t)+1,c=colors[n%colors.length];
-  bulbs+='<span class="bulb" style="left:'+(x-4)+'px;top:'+(y+2)+'px;background:'+c+';color:'+c+';animation-delay:'+((n*0.37)%2.4).toFixed(2)+'s"></span>';n++}
- L.innerHTML='<svg><path d="'+path+'" fill="none" stroke="#3a3a40" stroke-width="1.6"/></svg>'+bulbs}
+  bulbs+='<span class="bulb" style="left:'+(x-4)+'px;top:'+(y+2)+'px;background:'+c+';color:'+c+'"></span>';n++}
+ L.innerHTML='<svg><path d="'+path+'" fill="none" stroke="#3a3a40" stroke-width="1.6"/></svg>'+bulbs;
+ if(!window.blinkT)window.blinkT=setInterval(()=>{if(document.hidden)return;const bs=L.querySelectorAll('.bulb');bs.forEach(b=>b.classList.toggle('lo',Math.random()<.3))},1100)}
 function particles(kind){const cv=$('fx'),ctx=cv.getContext('2d');let W,H;const fit=()=>{W=cv.width=innerWidth;H=cv.height=innerHeight};fit();addEventListener('resize',fit);
  const N=kind==='snow'?70:kind==='sparkle'?40:22,P=[];
  const cols={leaves:['#d9822b','#c0392b','#e0a33a','#8e5b2a'],petals:['#ffc2d9','#ffe0ec','#fff'],hearts:['#ff6a9a','#ff9ec0'],sparkle:['#ffd567','#fff3c4','#ffffff']}[kind]||['#ffffff'];
  for(let i=0;i<N;i++)P.push({x:Math.random()*W,y:Math.random()*H,r:kind==='snow'?1+Math.random()*2.2:3+Math.random()*4,s:0.25+Math.random()*0.7,d:Math.random()*6.28,c:cols[i%cols.length],a:Math.random()*6.28});
- let last=0;const step=t=>{fxRun=requestAnimationFrame(step);if(t-last<33)return;last=t;ctx.clearRect(0,0,W,H);
-  for(const p of P){p.y+=p.s;p.d+=0.01;p.a+=0.02;p.x+=Math.sin(p.d)*0.4;if(p.y>H+10){p.y=-10;p.x=Math.random()*W}
+ const gen=++fxGen;const step=()=>{if(gen!==fxGen)return;fxRun=setTimeout(()=>requestAnimationFrame(step),50);if(document.hidden)return;ctx.clearRect(0,0,W,H);
+  for(const p of P){p.y+=p.s*1.6;p.d+=0.016;p.a+=0.032;p.x+=Math.sin(p.d)*0.64;if(p.y>H+10){p.y=-10;p.x=Math.random()*W}
    ctx.globalAlpha=kind==='snow'?0.55:kind==='sparkle'?0.4+0.4*Math.sin(p.a*3):0.7;ctx.fillStyle=p.c;ctx.beginPath();
    if(kind==='hearts'){ctx.font=(p.r*3)+'px serif';ctx.fillText('\u2665',p.x,p.y)}
    else if(kind==='leaves'||kind==='petals'){ctx.ellipse(p.x,p.y,p.r,p.r*0.55,p.a,0,6.28);ctx.fill()}
    else{ctx.arc(p.x,p.y,kind==='sparkle'?p.r*0.35:p.r,0,6.28);ctx.fill()}}};
- fxRun=requestAnimationFrame(step)}
+ step()}
 addEventListener('resize',()=>{if($('lights').classList.contains('on'))hang(season(new Date()).lights)});
 applyBg();layout();tick();links();widgets();
 if(RB.wrapped&&!RB.private){$('wrp').innerHTML='<a class="wrp" href="/wrapped"><i class="ic">\uE734</i>Your '+RB.wrapped+' Brust Wrapped is ready<span id="wx" title="Hide"><i class="ic">\uE711</i></span></a>';$('wx').onclick=e=>{e.preventDefault();e.stopPropagation();send('rb:wrappedseen');$('wrp').innerHTML=''}}

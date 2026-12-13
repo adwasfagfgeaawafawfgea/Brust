@@ -1,7 +1,9 @@
 pub const BASE_CSS: &str = r###"
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
-body{background:var(--bg);color:var(--fg);font:14px var(--uif,"Segoe UI Variable Text","Segoe UI",sans-serif)}
+body{background:var(--pagebg,var(--bg));background-attachment:fixed;color:var(--fg);font:14px var(--uif,"Segoe UI Variable Text","Segoe UI",sans-serif)}
+.card,#drawer,button,.btn,select,input[type=text],input[type=search],input[type=url],textarea,.pill,.wd,.wg{-webkit-backdrop-filter:var(--bf,none);backdrop-filter:var(--bf,none)}
+.card{box-shadow:var(--gsh,none)}
 .ic{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal;line-height:1;display:inline-block}
 a{color:var(--acc);text-decoration:none}
 button,.btn{font:inherit;color:var(--fg);background:var(--tab);border:1px solid var(--line);height:34px;padding:0 14px;border-radius:9px;cursor:default;display:inline-flex;align-items:center;gap:8px}
@@ -24,7 +26,7 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 pub const POPUP: &str = r###"<!doctype html><html><head><meta charset="utf-8"><style>
 :root{--bg:#0f0f13;--tab:#1d1d24;--hov:#17171d;--line:#2a2a33;--fg:#ececf1;--dim:#8b8b96;--field:#131318;--acc:#ff5a6a;--sh:#ffffff12}
 *{box-sizing:border-box;margin:0;padding:0;user-select:none}
-html,body{background:var(--tab);color:var(--fg);font:13px var(--uif,"Segoe UI Variable Text","Segoe UI",sans-serif);overflow:hidden}
+html,body{background:var(--tbg,var(--tab));color:var(--fg);font:13px var(--uif,"Segoe UI Variable Text","Segoe UI",sans-serif);overflow:hidden}
 .ic{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal;line-height:1;display:inline-block}
 #root{padding:6px}
 .it{display:flex;align-items:center;gap:12px;height:34px;padding:0 12px;border-radius:8px;white-space:nowrap}
@@ -103,7 +105,7 @@ html,body{background:var(--tab);color:var(--fg);font:13px var(--uif,"Segoe UI Va
 .qrc svg{width:100%;height:100%;display:block}
 .qrt{font-weight:600;font-size:13px;max-width:270px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .qru{color:var(--dim);font-size:11.5px;max-width:270px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qrb{display:flex;gap:8px;margin-top:6px}
+.qrb{display:flex;gap:8px;margin-top:6px} .pq{padding:12px} .pqh{display:flex;gap:11px;align-items:center} .pqh .t1{font-weight:600;word-break:break-all} .pqh .t2{color:var(--dim);font-size:12.5px;margin-top:2px} .pqb{display:flex;gap:8px;justify-content:flex-end;margin-top:14px} .pqb .qb{justify-content:center;min-width:84px;cursor:default} .qb.pri{background:var(--acc);color:#000;font-weight:600} .qb.pri:hover{background:color-mix(in srgb,var(--acc) 85%,#fff)} .pqo{margin-top:10px;text-align:right;font-size:12px;color:var(--dim)} .pqo:hover{color:var(--fg);text-decoration:underline} .pst{margin-left:auto;font-size:11.5px;padding:2px 8px;border-radius:10px} .pst.allow{background:#3fb95026;color:#3fb950} .pst.block{background:#ff6b6b26;color:#ff6b6b}
 .qb{height:30px;padding:0 13px;border-radius:7px;background:var(--sh);display:flex;align-items:center;gap:7px;font-size:12.5px}
 .qb:hover{background:color-mix(in srgb,var(--fg) 16%,transparent)}
 .qb .ic{font-size:12px}
@@ -149,9 +151,12 @@ function show(kind,d,theme){K=kind;D=d;if(theme)document.documentElement.style.c
  else if(kind==='qr'){h='<div class="qrw"><div class="qrc">'+d.svg+'</div><div class="qrt">'+esc(d.title||d.url)+'</div><div class="qru">'+esc(d.url)+'</div><div class="qrb"><div class="qb" data-a="qr:copy"><i class="ic">\uE8C8</i><span>Copy link</span></div><div class="qb" data-a="qr:save"><i class="ic">\uE74E</i><span>Save image</span></div></div><div class="note" style="text-align:center;padding:4px 6px 2px">Scan it with a phone camera to open this page</div></div>'}
  else if(kind==='closed'){h='<div class="vlab" style="padding:6px 10px 6px">Recently closed</div>'+(d.items.length?d.items.map(x=>'<div class="it" data-a="rc:'+x.i+'" title="'+esc(x.h)+'"><img class="rf" src="/fav/'+esc(x.h)+'"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(x.t)+'</span>'+(x.p?'<span class="k">Private</span>':'')+'</div>').join(''):'<div class="note">Nothing closed yet</div>')}
  else if(kind==='menu'||kind==='tab'||kind==='bm'){h=d.items.map(x=>x.sep?'<div class="sp"></div>':x.zoom!=null?'<div class="zr"><span class="l">Zoom</span><div class="zb" data-a="zoomout"><i class="ic"></i></div><span class="zp">'+x.zoom+'%</span><div class="zb" data-a="zoomin"><i class="ic"></i></div><div class="zb" data-a="fs" title="Full screen"><i class="ic"></i></div></div>':'<div class="it" data-a="'+x.id+'"><i class="ic">'+(x.i||'')+'</i><span>'+esc(x.l)+'</span>'+(x.k?'<span class="k">'+esc(x.k)+'</span>':'')+'</div>').join('')}
+ else if(kind==='perm'){h='<div class="pq"><div class="pqh"><div class="big on"><i class="ic">'+d.i+'</i></div><div><div class="t1">'+esc(d.host)+'</div><div class="t2">wants to '+esc(d.l.charAt(0).toLowerCase()+d.l.slice(1))+'</div></div></div>'+
+  '<div class="pqb"><div class="qb" data-a="perm:block:'+d.id+'"><span>Block</span></div><div class="qb pri" data-a="perm:allow:'+d.id+'"><span>Allow</span></div></div>'+
+  '<div class="pqo" data-a="perm:once:'+d.id+'">Allow this time only</div></div>'}
  else if(kind==='shield'){h='<div class="hd"><div class="big'+(d.enabled?' on':'')+'"><i class="ic">\uEA18</i></div><div><div class="t1">Ad blocker</div><div class="t2">'+(d.ready?'uBlock Origin Lite '+esc(d.version):'Setting up uBlock Origin Lite…')+'</div></div><div class="sw'+(d.enabled?' on':'')+'" data-a="shield:all"></div></div>'+
   (d.blocked?'<div class="note" style="padding:0 12px 8px">'+d.blocked+' ad'+(d.blocked===1?'':'s')+' and trackers blocked on this page</div>':'')+
-  '<div class="sp"></div>'+(d.site?'<div class="it" data-a="shield:forget"><i class="ic">\uE74D</i><span>Forget '+esc(d.site)+' when I close it</span><span class="sw sm'+(d.forget?' on':'')+'" style="margin-left:auto"></span></div>':'')+(d.ready?'<div class="it" data-a="shield:dash"><i class="ic">\uE8F1</i><span>Trusted sites and filter lists</span></div>':'')+'<div class="it" data-a="shield:settings"><i class="ic">\uE713</i><span>Ad blocker settings</span></div>'}
+  '<div class="sp"></div>'+((d.perms&&d.perms.length)?'<div class="vlab" style="padding:6px 12px 4px">Permissions for this site</div>'+d.perms.map(p=>'<div class="it" data-a="shield:perm:'+p.k+'" title="Click to change"><i class="ic">'+p.i+'</i><span>'+esc(p.l)+'</span><span class="pst '+p.v+'">'+(p.v==='allow'?'Allowed':'Blocked')+'</span></div>').join('')+'<div class="it" data-a="shield:perms"><i class="ic">\uE8D7</i><span>All site permissions</span></div><div class="sp"></div>':'')+(d.site?'<div class="it" data-a="shield:forget"><i class="ic">\uE74D</i><span>Forget '+esc(d.site)+' when I close it</span><span class="sw sm'+(d.forget?' on':'')+'" style="margin-left:auto"></span></div>':'')+(d.ready?'<div class="it" data-a="shield:dash"><i class="ic">\uE8F1</i><span>Trusted sites and filter lists</span></div>':'')+'<div class="it" data-a="shield:settings"><i class="ic">\uE713</i><span>Ad blocker settings</span></div>'}
  else if(kind==='vpn'){const on=d.mode!=='off';const vk=!on?'off':d.state==='on'?'on':d.state==='error'?'err':'busy';
   const st=vk==='off'?'Off':vk==='on'?'Connected'+(d.cc!=='any'?' to '+esc(d.name):''):vk==='err'?esc(d.msg):(d.state==='installing'?esc(d.msg):'Connecting '+(d.pct||0)+'%');
   h='<div class="hd"><div class="big v'+vk+'"><i class="ic">'+(vk==='on'?'\uE72E':'\uE785')+'</i></div><div><div class="t1">VPN</div><div class="t2">'+st+'</div></div><div class="sw'+(on?' on':'')+'" data-a="vpn:toggle"></div></div>'+
@@ -192,6 +197,7 @@ pub const NEWTAB: &str = r###"<!doctype html><html><head><meta charset="utf-8"><
 html,body{height:100%;overflow:hidden}
 body{color:#fff}
 #bgl{position:fixed;inset:0;z-index:-2;background-size:cover;background-position:center;transition:filter .3s}
+#bgx{position:fixed;inset:-60px;z-index:-3;display:none;filter:blur(36px) brightness(.5) saturate(1.2)}
 #wrp{display:flex;justify-content:center}
 .wrp{display:inline-flex;align-items:center;gap:9px;margin-top:16px;height:38px;padding:0 7px 0 16px;border-radius:19px;color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;background:linear-gradient(100deg,#ff5f6d,#ffc371 25%,#7b5cff 50%,#22d3ee 75%,#ff5f6d);box-shadow:0 8px 30px #0006}
 @keyframes wrpg{to{background-position:-200% 0}}
@@ -350,7 +356,7 @@ body.plain #cust{background:var(--tab);border-color:var(--line);color:var(--dim)
 #mbox{width:360px;background:var(--tab);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 20px 60px #0008}
 #mbox h3{font-size:16px;margin-bottom:12px}
 </style></head><body>
-<div id="bgl"></div><canvas id="lw"></canvas><div id="dim"></div>
+<div id="bgx"></div><div id="bgl"></div><canvas id="lw"></canvas><div id="dim"></div>
 <canvas id="fx"></canvas><div id="lights"></div>
 <div id="wrap"><img id="logo" alt=""><div id="clock"></div><div id="greet"></div><div id="pv"><i class="ic">&#xE72E;</i>&nbsp; Private tab — history, cookies and site data are not kept</div>
 <form id="f"><div id="eng" title="Search engine"><img id="engi"><i class="ic">&#xE70D;</i></div><input id="q" autocomplete="off" spellcheck="false"><div id="engm"></div></form>
@@ -397,9 +403,16 @@ const DEF={bg:{type:'color',value:'#0e0e14',dim:60,blur:0},showLogo:true,showClo
 let S=Object.assign({},DEF,RB.newtab||{});S.bg=Object.assign({},DEF.bg,S.bg||{});if(!Array.isArray(S.widgets))S.widgets=[];
 let saveT=0;function save(){clearTimeout(saveT);saveT=setTimeout(()=>send('rb:newtab:'+JSON.stringify(S)),350)}
 if(RB.private)document.body.classList.add('private');
+function bgSize(b){const W=innerWidth,H=innerHeight;
+ if(!b.w||!b.h){if(bgSize.v!==b.v){bgSize.v=b.v;const im=new Image();im.onload=()=>{b.w=im.naturalWidth;b.h=im.naturalHeight;save();applyBg()};im.src='/bg.jpg?v='+(b.v||0)}return 'contain'}
+ const fit=Math.min(W/b.w,H/b.h),cov=Math.max(W/b.w,H/b.h);
+ const s=b.zoom?fit*b.zoom/100:(cov/fit<=1.06?cov:fit);
+ return Math.round(b.w*s)+'px '+Math.round(b.h*s)+'px'}
+function zoomLabel(b){return b.zoom?'Image zoom '+b.zoom+'%':'Image zoom: fit whole image'}
+addEventListener('resize',()=>{if(S.bg&&S.bg.type==='image')applyBg()});
 function applyBg(){const b=S.bg,l=$('bgl');let v;
- document.body.classList.toggle('plain',b.type==='theme');if(b.type==='theme')v='var(--bg)';else if(b.type==='image')v='url("/bg.jpg?v='+(b.v||0)+'") center/cover,#111';else if(b.type==='daily')v='url("/daily.jpg?d='+RB.today+'") center/cover,'+GRAD.night;else if(b.type==='color')v=b.value;else if(b.type==='live')v=LIVE[b.value]||'#05060c';else v=GRAD[b.value]||GRAD.aurora;liveBg(b.type==='live'&&LIVE[b.value]?b.value:'');{const bl=(b.type==='live'?(b.blur||0):0)+(b.type==='live'&&b.value==='aurora'?7:0);$('lw').style.filter=bl?'blur('+bl+'px)':''}
- l.style.background=v;l.style.filter=b.blur?'blur('+b.blur+'px)':'';l.style.inset=b.blur?(-b.blur*2)+'px':'0';$('dim').style.opacity=(b.dim||0)/100}
+ document.body.classList.toggle('plain',b.type==='theme');if(b.type==='theme')v='var(--bg)';else if(b.type==='image')v='url("/bg.jpg?v='+(b.v||0)+'") center/'+bgSize(b)+' no-repeat';else if(b.type==='daily')v='url("/daily.jpg?d='+RB.today+'") center/cover,'+GRAD.night;else if(b.type==='color')v=b.value;else if(b.type==='live')v=LIVE[b.value]||'#05060c';else v=GRAD[b.value]||GRAD.aurora;liveBg(b.type==='live'&&LIVE[b.value]?b.value:'');{const bl=(b.type==='live'?(b.blur||0):0)+(b.type==='live'&&b.value==='aurora'?7:0);$('lw').style.filter=bl?'blur('+bl+'px)':''}
+ l.style.background=v;const bx=$('bgx');if(b.type==='image'){bx.style.background='url("/bg.jpg?v='+(b.v||0)+'") center/cover,#111';bx.style.display='block'}else bx.style.display='none';l.style.filter=b.blur?'blur('+b.blur+'px)':'';l.style.inset=b.blur?(-b.blur*2)+'px':'0';$('dim').style.opacity=(b.dim||0)/100}
 function tick(){const d=new Date();const h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0');
  $('clock').textContent=S.h24?String(h).padStart(2,'0')+':'+m:((h%12)||12)+':'+m+(h<12?' am':' pm');
  const g=h<5?'Good night':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
@@ -478,7 +491,7 @@ function drawer(){const c=$('dc');let h='';
  if(tab==='bg'){h='<div class="sec">Plain</div><div class="grid"><div class="pv'+(S.bg.type==='theme'?' on':'')+'" data-plain style="background:var(--bg);border-color:'+(S.bg.type==='theme'?'var(--acc)':'var(--line)')+'" title="Theme colour"></div></div><div class="sec">Gradients</div><div class="grid">'+Object.keys(GRAD).map(k=>'<div class="pv'+(S.bg.type==='gradient'&&S.bg.value===k?' on':'')+'" data-g="'+k+'" title="'+k+'" style="background:'+GRAD[k]+'"></div>').join('')+'</div>'+
    '<div class="sec">Live</div><div class="grid">'+Object.keys(LIVE).map(k=>'<div class="pv lvp'+(S.bg.type==='live'&&S.bg.value===k?' on':'')+'" data-lv="'+k+'" style="background:'+LIVE[k]+'">'+k+'</div>').join('')+'</div>'+
   '<div class="sec">Photo</div><div class="grid" style="grid-template-columns:1fr 1fr"><div class="pv'+(S.bg.type==='daily'?' on':'')+'" data-daily style="background:url(/daily.jpg?d='+RB.today+') center/cover,'+GRAD.night+';display:flex;align-items:flex-end;padding:6px;font-size:11px;color:#fff">Daily photo</div><div class="pv'+(S.bg.type==='image'?' on':'')+'" data-up style="background:'+(S.bg.type==='image'?'url(/bg.jpg?v='+S.bg.v+') center/cover':'var(--sh)')+';display:flex;align-items:center;justify-content:center;font-size:12px">'+(S.bg.type==='image'?'':'Upload image')+'</div></div>'+
-  (S.bg.type==='image'?'<button data-up style="margin-top:8px;width:100%;justify-content:center">Choose another image</button>':'')+
+  (S.bg.type==='image'?'<button data-up style="margin-top:8px;width:100%;justify-content:center">Choose another image</button><div class="sec">'+zoomLabel(S.bg)+'</div><input class="rng" type="range" min="100" max="300" step="5" value="'+(S.bg.zoom||100)+'" data-r="zoom"><button data-fit style="margin-top:8px;width:100%;justify-content:center"'+(S.bg.zoom?'':' disabled')+'>Fit whole image</button>':'')+
   '<div class="sec">Solid colour</div><div class="grid" style="grid-template-columns:repeat(8,1fr)">'+COLORS.map(k=>'<div class="cs'+(S.bg.type==='color'&&S.bg.value===k?' on':'')+'" data-c="'+k+'" style="background:'+k+'"></div>').join('')+'</div>'+
   '<div class="sec">Darken '+S.bg.dim+'%</div><input class="rng" type="range" min="0" max="80" value="'+S.bg.dim+'" data-r="dim"><div class="sec">Blur '+S.bg.blur+'px</div><input class="rng" type="range" min="0" max="30" value="'+S.bg.blur+'" data-r="blur">'}
  else if(tab==='wd'){h='<div class="wl">'+Object.keys(WT).map(k=>'<div><i class="ic">'+WT[k][1]+'</i><span><b>'+WT[k][0]+'</b><small>'+WT[k][2]+'</small></span><button data-add="'+k+'">Add</button></div>').join('')+'</div>'}
@@ -493,7 +506,8 @@ function drawer(){const c=$('dc');let h='';
  c.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>{S.bg.type='color';S.bg.value=e.dataset.c;upd()});
  c.querySelectorAll('[data-daily]').forEach(e=>e.onclick=()=>{S.bg.type='daily';send('rb:daily');upd()});
  c.querySelectorAll('[data-up]').forEach(e=>e.onclick=()=>$('file').click());
- c.querySelectorAll('[data-r]').forEach(e=>e.oninput=()=>{S.bg[e.dataset.r]=+e.value;applyBg();save();e.previousElementSibling.textContent=(e.dataset.r==='dim'?'Darken '+e.value+'%':'Blur '+e.value+'px')});
+ c.querySelectorAll('[data-r]').forEach(e=>e.oninput=()=>{S.bg[e.dataset.r]=+e.value;applyBg();save();e.previousElementSibling.textContent=(e.dataset.r==='dim'?'Darken '+e.value+'%':e.dataset.r==='zoom'?zoomLabel(S.bg):'Blur '+e.value+'px');const ft=c.querySelector('[data-fit]');if(ft)ft.disabled=!S.bg.zoom});
+  c.querySelectorAll('[data-fit]').forEach(e=>e.onclick=()=>{S.bg.zoom=0;upd()});
  c.querySelectorAll('[data-add]').forEach(e=>e.onclick=()=>{S.widgets.push({id:'w'+Date.now(),type:e.dataset.add,wide:e.dataset.add==='embed'||e.dataset.add==='html',data:e.dataset.add==='todo'?{items:[]}:{}});save();widgets();e.textContent='Added';setTimeout(()=>e.textContent='Add',1200)});
  c.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{S[e.dataset.o]=!S[e.dataset.o];save();layout();tick();liveTick();drawer()});
  const nm=$('nm');if(nm)nm.oninput=()=>{S.name=nm.value.trim();save();tick()};
@@ -502,7 +516,7 @@ function drawer(){const c=$('dc');let h='';
  const st=$('st');if(st)st.onclick=()=>location.href='/settings'}
 function upd(){save();applyBg();drawer()}
 $('file').onchange=()=>{const f=$('file').files[0];if(!f)return;const img=new Image();img.onload=()=>{const k=Math.min(1,2560/Math.max(img.width,img.height));const cv=document.createElement('canvas');cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
- const data=cv.toDataURL('image/jpeg',0.88).split(',')[1];send('rb:bg:'+data);URL.revokeObjectURL(img.src);setTimeout(()=>{S.bg.type='image';S.bg.v=Date.now();upd()},300)};img.src=URL.createObjectURL(f);$('file').value=''};
+ const data=cv.toDataURL('image/jpeg',0.88).split(',')[1];send('rb:bg:'+data);URL.revokeObjectURL(img.src);setTimeout(()=>{S.bg.type='image';S.bg.v=Date.now();S.bg.w=cv.width;S.bg.h=cv.height;S.bg.zoom=0;upd()},300)};img.src=URL.createObjectURL(f);$('file').value=''};
 document.querySelectorAll('.dt div').forEach(d=>d.onclick=()=>{tab=d.dataset.t;document.querySelectorAll('.dt div').forEach(x=>x.classList.toggle('on',x===d));drawer()});
 $('cust').onclick=()=>{$('drawer').classList.add('open');drawer()};$('dx').onclick=()=>$('drawer').classList.remove('open');
 window.addEventListener('message',()=>{});
@@ -610,14 +624,14 @@ input[type=color]{width:30px;height:30px;border:none;background:none;padding:0}
 #restart.show{transform:translateX(-50%)}
 .about{display:flex;align-items:center;gap:16px;padding:18px 16px}
 .about img{width:56px;height:56px}
-#none{display:none;color:var(--dim);padding:40px 0;text-align:center}
+#none{display:none;color:var(--dim);padding:40px 0;text-align:center} .inotes{margin:8px 0 0 16px;padding:0;font-size:12px;color:var(--dim);line-height:1.5} .inotes li{margin-top:3px}
 </style></head><body>
 <nav><div class="lg"><img src="%LOGO%">Brust</div>
 <a href="#general"><i class="ic">&#xE713;</i>General</a>
 <a href="#look"><i class="ic">&#xE790;</i>Look and feel</a>
 <a href="#search"><i class="ic">&#xE721;</i>Search</a>
 <a href="#privacy"><i class="ic">&#xE72E;</i>Privacy &amp; security</a>
-<a href="#adblock"><i class="ic">&#xEA18;</i>Ad blocker</a>
+<a href="#perms"><i class="ic">&#xE8D7;</i>Site permissions</a> <a href="#adblock"><i class="ic">&#xEA18;</i>Ad blocker</a>
 <a href="#extensions"><i class="ic">&#xEA86;</i>Extensions</a>
 <a href="#vpn"><i class="ic">&#xE774;</i>VPN &amp; proxy</a>
 <a href="#discord"><i class="ic">&#xE8BD;</i>Discord status</a>
@@ -645,6 +659,7 @@ function render(){let h='';
   row('Default browser','Open links from other apps in Brust','<button data-act="default">Make default</button>')+
   row('Downloads','See and open downloaded files','<button data-act="downloads">Show downloads</button>')+
   row('Bookmarks bar','Show your bookmarks under the address bar (Ctrl+Shift+B)',sw('bookmarksBar'))+
+  row('Memory saver','Unloads tabs you have not used for 20 minutes to free memory. They reload when you click them. Private tabs and tabs playing sound are never unloaded.',sw('memorySaver'))+
   row('Achievement pop-ups','Show a message when you unlock an achievement','<a class="btn" href="/achievements">View all</a> '+sw('achievements'))+'</div>');
  h+=sec('look','Look and feel','Pick a theme, an accent colour and the colour of the Brust logo.',
   '<div class="card"><div class="themes">'+RB.themes.map(x=>'<div class="th'+(C.theme===x.id?' on':'')+'" data-th="'+x.id+'"><div class="pvw" style="background:'+x.bg+'"><i style="background:'+x.tab+'"></i><span style="background:'+x.tab+'"></span></div><div class="n" style="background:'+x.tab+';color:'+x.fg+'">'+x.name+'</div></div>').join('')+'</div>'+
@@ -679,6 +694,10 @@ function render(){let h='';
   row('Delete history','',sw('historyOnExit'))+
   row('Forget these sites when their tabs close','Their cookies and site data are deleted, so you are signed out next time. You can also use the shield in the toolbar.'+((C.forgetSites||[]).length?'<br>'+(C.forgetSites||[]).map(s=>'<span class="pill">'+esc(s)+' <a href="#" data-fgt="'+esc(s)+'" style="margin-left:6px">&#x2715;</a></span>').join(' '):''),'<input type="text" id="fgi" placeholder="example.com" style="width:170px"> <button id="fgb">Add</button>')+
   row('Clear browsing data now','Cookies, cache, site data and history','<button class="danger" data-act="cleardata">Clear…</button>')+'</div>');
+ const PK=RB.permKinds||[],PD=C.permDefaults||{},PS=C.perms||{},PO=Object.keys(PS).sort();
+ h+=sec('perms','Site permissions','Sites have to ask before they use your location, camera, microphone, notifications and more. A Permission button appears in the address bar when a site is asking.',
+  '<div class="sub">When a site asks</div><div class="card">'+PK.map(k=>row('<i class="ic" style="margin-right:9px;font-weight:normal">'+k[2]+'</i>'+esc(k[1]),'','<select data-pdef="'+k[0]+'">'+[['ask','Ask me'],['allow','Allow'],['block','Block']].map(o=>'<option value="'+o[0]+'"'+((PD[k[0]]||k[3])===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>')).join('')+'</div>'+
+  '<div class="sub">Sites</div><div class="card">'+(PO.length?PO.map(o=>row(esc(o.replace(/^https:\/\//,'')),Object.keys(PS[o]).map(k=>'<span class="pill" style="margin:3px 4px 0 0">'+esc(((PK.find(x=>x[0]===k)||[k,k])[1]))+' <select data-pset="'+esc(o)+'|'+k+'" style="margin-left:4px"><option value="allow"'+(PS[o][k]==='allow'?' selected':'')+'>Allowed</option><option value="block"'+(PS[o][k]==='block'?' selected':'')+'>Blocked</option><option value="">Forget</option></select></span>').join(''),'<button data-pclr="'+esc(o)+'">Forget site</button>')).join(''):row('No sites yet','When you answer a site, it shows up here so you can change your mind.',''))+'</div>');
  const st=RB.blocker;
  h+=sec('adblock','Ad blocker','Built on uBlock Origin Lite'+(st.version?' '+esc(st.version):'')+'. Filter lists update every week.',
   '<div class="card">'+row('Block ads and trackers','',sw('adblock'))+
@@ -699,9 +718,10 @@ function render(){let h='';
   row('Application ID','Discord needs an app for the name it shows. Make one called Brust (free, 1 minute), copy its Application ID and paste it here. Upload the Brust logo as an art asset named brust to show the logo.','<input type="text" id="dci" value="'+esc(C.discordId||'')+'" placeholder="123456789012345678" style="width:190px"> <button data-act="discordportal">Make one</button>')+
   row('What it says','The first line under Brust','<input type="text" id="dct" value="'+esc(C.discordText||'Browsing with Brust')+'" maxlength="100" style="width:260px">')+
   row('Second line','Private tabs never show the site',sel('discordState',[['none','Nothing'],['site','The site you are on'],['tabs','How many tabs are open']]))+'</div>');
- const li=RB.lastImport;const last=li?'Last import from '+esc(li.source)+': '+li.cookies+' sign-ins, '+li.history+' history entries'+(li.bookmarks?', '+li.bookmarks+' bookmarks':''):'Brings over sign-ins, history and bookmarks, so you stay logged in.';
+ const li=RB.lastImport;const last=li?'Last import from '+esc(li.source)+': '+li.cookies+' sign-in cookie'+(li.cookies===1?'':'s')+', '+li.history+' history entries, '+(li.bookmarks||0)+' new bookmarks':'Brings over sign-ins, history and bookmarks from LibreWolf, Firefox, Chrome, Edge, Brave, Vivaldi, Opera and more.';
+ const lin=li?[].concat(li.error?['<b>Problem:</b> '+esc(li.error)]:[],li.failed?[li.failed+' cookie'+(li.failed===1?'':'s')+' were rejected by the browser engine and not saved']:[],li.passwords?[li.passwords+' saved password'+(li.passwords===1?' was':'s were')+' found. Brust does not store passwords, so export them from '+esc(li.source)+' into a password manager such as Bitwarden or KeePassXC']:[],(li.notes||[]).map(esc)):[];
  h+=sec('import','Import','Close the other browser first for the best result.',
-  '<div class="card">'+row('Import from another browser',last,RB.sources.length?'<select id="isrc">'+RB.sources.map(s=>'<option>'+esc(s[0])+'</option>').join('')+'</select> <button class="pri" id="ibtn">Import</button>':'<span class="pill">No browser found</span>')+'</div>');
+  '<div class="card">'+row('Import from another browser',last+(lin.length?'<ul class="inotes">'+lin.map(x=>'<li>'+x+'</li>').join('')+'</ul>':''),RB.sources.length?'<select id="isrc">'+RB.sources.map(s=>'<option>'+esc(s[0])+'</option>').join('')+'</select> <button class="pri" id="ibtn">Import</button>':'<span class="pill">No browser found</span>')+'</div>');
  const K=[['New tab','Ctrl','T'],['Reopen closed tab','Ctrl','Shift','T'],['Close tab','Ctrl','W'],['Next / previous tab','Ctrl','Tab'],['Go to tab 1 to 9','Ctrl','1–9'],['Duplicate tab','Alt','Shift','D'],['Mute tab','Ctrl','M'],['Focus address bar','Ctrl','L'],['Find on page','Ctrl','F'],['Reload, skipping the cache','Ctrl','Shift','R'],['Bookmark page','Ctrl','D'],['History','Ctrl','H'],['Downloads','Ctrl','J'],['Zoom in / out / reset','Ctrl','+ − 0'],['Full screen','F11']];
  h+=sec('keys','Shortcuts','','<div class="card keys">'+K.map(k=>'<div>'+k[0]+'</div><div>'+k.slice(1).map(x=>'<kbd>'+x+'</kbd>').join('')+'</div>').join('')+'</div>');
  h+=sec('about','About','','<div class="card"><div class="about"><img src="'+RB.logo+'"><div class="t"><b style="font-size:16px">Brust '+esc(RB.version)+'</b><small>Written in Rust. Pages run on Microsoft Edge WebView2 '+esc(RB.engine)+' (Chromium).</small></div></div>'+
@@ -712,6 +732,9 @@ function render(){let h='';
 function wireAll(){const m=$('m');
  m.querySelectorAll('[data-sw]').forEach(e=>e.onclick=()=>set(e.dataset.sw,!C[e.dataset.sw],!!e.dataset.rs));
  m.querySelectorAll('[data-sel]').forEach(e=>e.onchange=()=>set(e.dataset.sel,e.value,!!e.dataset.rs));
+ m.querySelectorAll('[data-pdef]').forEach(e=>e.onchange=()=>{const v=Object.assign({},C.permDefaults||{});v[e.dataset.pdef]=e.value;set('permDefaults',v)});
+ m.querySelectorAll('[data-pset]').forEach(e=>e.onchange=()=>{const [o,k]=e.dataset.pset.split('|');const v=JSON.parse(JSON.stringify(C.perms||{}));if(!v[o])return;if(e.value)v[o][k]=e.value;else delete v[o][k];if(!Object.keys(v[o]).length)delete v[o];set('perms',v)});
+ m.querySelectorAll('[data-pclr]').forEach(e=>e.onclick=()=>{const v=JSON.parse(JSON.stringify(C.perms||{}));delete v[e.dataset.pclr];set('perms',v)});
  m.querySelectorAll('[data-th]').forEach(e=>e.onclick=()=>{set('theme',e.dataset.th);setTimeout(()=>location.reload(),60)});
  m.querySelectorAll('[data-acc]').forEach(e=>e.onclick=()=>{set('accent',e.dataset.acc);setTimeout(()=>location.reload(),60)});
  m.querySelectorAll('[data-logo]').forEach(e=>e.onclick=()=>set('logoColor',e.dataset.logo,1));

@@ -511,7 +511,15 @@ pub fn install() -> Result<PathBuf, String> {
     let exe = dir.join(format!("{}.exe", APP));
     let same = me.canonicalize().ok() == exe.canonicalize().ok();
     if !same {
-        std::fs::copy(&me, &exe).map_err(|e| format!("copy exe: {}", e))?;
+        if std::fs::copy(&me, &exe).is_err() {
+            let old = dir.join(format!("{}.old.exe", APP));
+            let _ = std::fs::remove_file(&old);
+            std::fs::rename(&exe, &old).map_err(|e| format!("replace exe: {}", e))?;
+            if let Err(e) = std::fs::copy(&me, &exe) {
+                let _ = std::fs::rename(&old, &exe);
+                return Err(format!("copy exe: {}", e));
+            }
+        }
         let dll = src.join("WebView2Loader.dll");
         if dll.exists() {
             std::fs::copy(&dll, dir.join("WebView2Loader.dll")).map_err(|e| format!("copy dll: {}", e))?;
@@ -526,6 +534,26 @@ pub fn install() -> Result<PathBuf, String> {
     shortcut(&exe, &dir, &start_menu_link(APP)).map_err(|e| format!("shortcut: {}", e))?;
     notify_shell();
     Ok(exe)
+}
+
+pub fn file_version(path: &std::path::Path) -> Option<String> {
+    use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO};
+    let w = wide(&path.to_string_lossy());
+    unsafe {
+        let n = GetFileVersionInfoSizeW(PCWSTR(w.as_ptr()), None);
+        if n == 0 {
+            return None;
+        }
+        let mut buf = vec![0u8; n as usize];
+        GetFileVersionInfoW(PCWSTR(w.as_ptr()), 0, n, buf.as_mut_ptr() as *mut c_void).ok()?;
+        let mut p: *mut c_void = std::ptr::null_mut();
+        let mut len = 0u32;
+        if !VerQueryValueW(buf.as_ptr() as *const c_void, w!("\\"), &mut p, &mut len).as_bool() || p.is_null() {
+            return None;
+        }
+        let fi = &*(p as *const VS_FIXEDFILEINFO);
+        Some(format!("{}.{}.{}", fi.dwProductVersionMS >> 16, fi.dwProductVersionMS & 0xffff, fi.dwProductVersionLS >> 16))
+    }
 }
 
 pub fn uninstall() {
@@ -571,4 +599,16 @@ pub fn utc_offset_hours() -> i64 {
     let r = unsafe { GetTimeZoneInformation(&mut tz) };
     let bias = tz.Bias + if r == 2 { tz.DaylightBias } else { 0 };
     -(bias as i64) / 60
+}
+
+#[cfg(test)]
+mod version_tests {
+    #[test]
+    fn reads_own_version() {
+        let me = std::env::current_exe().unwrap();
+        let v = super::file_version(&me);
+        assert_eq!(v.as_deref(), Some(env!("CARGO_PKG_VERSION")), "{:?}", v);
+        assert!(crate::updater::newer("2.2.0", v.as_deref().unwrap_or("2.1.0")) == false);
+        assert!(crate::updater::newer("2.2.0", "2.1.1"));
+    }
 }

@@ -63,6 +63,7 @@ fn defaults() -> Value {
         "smartscreen": false,
         "blockTelemetry": true,
         "autoUpdate": true,
+        "memorySaver": true,
         "cookieBanners": "reject",
         "clipGuard": true,
         "breachCheck": true,

@@ -11,6 +11,7 @@ mod import;
 mod look;
 mod net;
 mod pages;
+mod perms;
 mod privacy;
 mod stats;
 mod store;
@@ -100,13 +101,21 @@ pub enum Ev {
     Thumb(u32, bool),
     Capture(u32),
     Update(String, u8),
+    Perm(u32, u64),
+    ImportDone(Box<Value>, usize, usize),
+}
+
+impl From<(u32, u64)> for Ev {
+    fn from(v: (u32, u64)) -> Self {
+        Ev::Perm(v.0, v.1)
+    }
 }
 
 const SETTING_KEYS: &[&str] = &[
     "identity", "theme", "accent", "bookmarksBar", "forceDark", "adblock", "cosmetic", "youtube", "vpn", "country", "proxy", "search", "startup", "tracking",
     "httpsOnly", "stripTracking", "gpc", "fingerprint", "webrtc", "block3p", "clearOnExit", "historyOnExit", "seasonal", "logoColor", "tabSearch", "smoothScroll",
     "verticalTabs", "compact", "closeLast", "spellcheck", "smartscreen", "blockTelemetry", "cookieBanners", "clipGuard", "breachCheck", "lookalike", "forgetSites",
-    "uiFont", "pageFont", "cursor", "discordRpc", "discordId", "discordText", "discordState", "achievements", "autoUpdate",
+    "uiFont", "pageFont", "cursor", "discordRpc", "discordId", "discordText", "discordState", "achievements", "autoUpdate", "perms", "permDefaults", "memorySaver",
 ];
 
 struct Closed {
@@ -161,6 +170,7 @@ struct App {
     pop_pending: Option<bool>,
     pop_geom: (i32, i32, f64, bool),
     pop_ctx: usize,
+    perm_data: Option<Value>,
     was_min: bool,
     sugg: Vec<Sugg>,
     sugg_sel: i32,
@@ -497,6 +507,7 @@ fn serve(core: &Core, path: &str, private: bool) -> (u16, &'static str, Vec<u8>)
                 "fonts": look::system_fonts(),
                 "imported": look::imported(&store.dir).into_iter().map(|(n, _)| n).collect::<Vec<_>>(),
                 "hasCursor": store.dir.join("cursor.png").exists(),
+                "permKinds": perms::KINDS.iter().map(|k| json!([k.0, k.1, k.2, perms::default_for(k.0)])).collect::<Vec<_>>(),
             });
             (200, html, page(pages::SETTINGS, &store, &core.logo, data))
         }
@@ -660,6 +671,7 @@ impl App {
             let shown = Some(t.id) == cur || pair.map(|(a, b)| t.id == a || t.id == b).unwrap_or(false);
             if let (true, Some(v)) = (shown, t.view.as_ref()) {
                 let _ = v.set_visible(!m);
+                let _ = v.set_memory_usage_level(if m { MemoryUsageLevel::Low } else { MemoryUsageLevel::Normal });
             }
         }
         if !m {
@@ -826,6 +838,13 @@ impl App {
                     );
                 }
                 downloads::hook(&c, self.proxy.clone(), self.dl_ops.clone(), private);
+                {
+                    let pc = self.core.clone();
+                    let decide: Rc<dyn Fn(&str, &str) -> &'static str> =
+                        Rc::new(move |o: &str, k: &str| pc.store.try_borrow().map(|s| perms::decision(&s.cfg, o, k)).unwrap_or("ask"));
+                    perms::hook(&c, id, decide, self.proxy.clone(), private);
+                    perms::reset_profile(&c, private);
+                }
                 let p = self.proxy.clone();
                 let _ = c.add_HistoryChanged(
                     &HistoryChangedEventHandler::create(Box::new(move |s, _| {
@@ -1029,8 +1048,6 @@ impl App {
     }
 
     fn finish_import(&mut self, imp: import::Imported) {
-        let mut added = 0usize;
-        let mut failed = 0usize;
         let list: Vec<Value> = imp
             .cookies
             .iter()
@@ -1061,37 +1078,98 @@ impl App {
                 o
             })
             .collect();
-        if let Some(core) = core_of(&self.bar) {
-            for chunk in list.chunks(200) {
-                let params = json!({ "cookies": chunk }).to_string();
-                let w = sys::wide(&params);
-                unsafe {
-                    if core.CallDevToolsProtocolMethod(windows::core::w!("Network.setCookies"), windows::core::PCWSTR(w.as_ptr()), None).is_ok() {
-                        added += chunk.len();
-                    } else {
-                        failed += chunk.len();
+        let bm = self.store().merge_import(&imp.history, &imp.sites, &imp.bookmarks);
+        let meta = json!({"history": imp.history.len(), "bookmarks": bm, "passwords": imp.passwords, "source": imp.source, "error": imp.error, "notes": imp.notes, "found": list.len()});
+        let Some(core) = core_of(&self.bar).filter(|_| !list.is_empty()) else {
+            let n = list.len();
+            self.import_report(meta, 0, n);
+            return;
+        };
+        let tally = Rc::new(Cell::new((0usize, 0usize, 0usize)));
+        let finish = {
+            let (t, p) = (tally.clone(), self.proxy.clone());
+            Rc::new(move |ok: usize, bad: usize| {
+                let (a, f, n) = t.get();
+                let n = n.saturating_sub(1);
+                t.set((a + ok, f + bad, n));
+                if n == 0 {
+                    let _ = p.send_event(Ev::ImportDone(Box::new(meta.clone()), a + ok, f + bad));
+                }
+            })
+        };
+        let chunks: Vec<Vec<Value>> = list.chunks(100).map(|c| c.to_vec()).collect();
+        tally.set((0, 0, chunks.len()));
+        for chunk in chunks {
+            let params = sys::wide(&json!({ "cookies": chunk }).to_string());
+            let size = chunk.len();
+            let (c2, fin, tl) = (core.clone(), finish.clone(), tally.clone());
+            let handler = webview2_com::CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, _| {
+                if hr.is_ok() {
+                    fin(chunk.len(), 0);
+                    return Ok(());
+                }
+                let (a, f, n) = tl.get();
+                tl.set((a, f, n + chunk.len()));
+                fin(0, 0);
+                for one in chunk {
+                    let w = sys::wide(&one.to_string());
+                    let f2 = fin.clone();
+                    let h = webview2_com::CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |hr, res| {
+                        let ok = hr.is_ok() && !res.contains("\"success\":false");
+                        if ok { f2(1, 0) } else { f2(0, 1) }
+                        Ok(())
+                    }));
+                    unsafe {
+                        if c2.CallDevToolsProtocolMethod(windows::core::w!("Network.setCookie"), windows::core::PCWSTR(w.as_ptr()), &h).is_err() {
+                            fin(0, 1);
+                        }
                     }
                 }
+                Ok(())
+            }));
+            unsafe {
+                if core.CallDevToolsProtocolMethod(windows::core::w!("Network.setCookies"), windows::core::PCWSTR(params.as_ptr()), &handler).is_err() {
+                    finish(0, size);
+                }
             }
-        }        let bm = self.store().merge_import(&imp.history, &imp.sites, &imp.bookmarks);
-        let mut msg = format!("Imported from {}: {} sign-in cookies, {} history entries", imp.source, added, imp.history.len());
+        }
+    }
+
+    fn import_report(&mut self, meta: Value, added: usize, failed: usize) {
+        let mut detail = meta;
+        detail["cookies"] = json!(added);
+        detail["failed"] = json!(failed);
+        let source = detail["source"].as_str().unwrap_or("").to_string();
+        let history = detail["history"].as_u64().unwrap_or(0);
+        let bm = detail["bookmarks"].as_u64().unwrap_or(0);
+        let pw = detail["passwords"].as_u64().unwrap_or(0);
+        let mut parts = vec![format!("{} sign-in cookie{}", added, if added == 1 { "" } else { "s" }), format!("{} history entr{}", history, if history == 1 { "y" } else { "ies" })];
         if bm > 0 {
-            msg.push_str(&format!(", {} bookmarks", bm));
+            parts.push(format!("{} bookmark{}", bm, if bm == 1 { "" } else { "s" }));
         }
-        if imp.passwords > 0 {
-            msg.push_str(&format!(" ({} saved passwords were not imported)", imp.passwords));
+        let mut msg = format!("Imported from {}: {}", source, parts.join(", "));
+        if failed > 0 {
+            msg.push_str(&format!(". {} cookie{} could not be saved", failed, if failed == 1 { "" } else { "s" }));
         }
-        if let Some(n) = imp.notes.first() {
-            msg.push_str(&format!(". Note: {}", n));
+        if pw > 0 {
+            msg.push_str(&format!(". {} saved password{} found but not imported", pw, if pw == 1 { " was" } else { "s were" }));
         }
-        let detail = json!({"cookies": added, "failed": failed, "history": imp.history.len(), "bookmarks": bm, "passwords": imp.passwords, "source": imp.source, "error": imp.error, "notes": imp.notes});
+        let err = detail["error"].as_str().unwrap_or("").to_string();
+        if !err.is_empty() {
+            msg.push_str(&format!(". Problem: {}", err));
+        } else if let Some(n) = detail["notes"].as_array().and_then(|a| a.first()).and_then(|v| v.as_str()) {
+            msg.push_str(&format!(". {}", n));
+        }
+        if added == 0 && history == 0 && bm == 0 && err.is_empty() && detail["notes"].as_array().map(|a| a.is_empty()).unwrap_or(true) {
+            msg = format!("Nothing to import from {}: it has no saved sign-ins, history or bookmarks", source);
+        }
         let _ = std::fs::write(self.core.store.borrow().dir.join("last-import.json"), detail.to_string());
         self.toast(&msg);
         for t in &self.tabs {
             if let Some(v) = t.view.as_ref() {
                 if internal_path(&t.url) == "settings" {
                     let _ = v.evaluate_script(&format!("typeof imported==='function'&&imported({})", detail));
-                } else if !is_internal(&t.url) {
+                } else if !is_internal(&t.url) && added > 0 {
                     if let Some(c) = core_of(v) {
                         unsafe {
                             let _ = c.Reload();
@@ -1124,10 +1202,11 @@ impl App {
                 continue;
             }
             let idle = self.seen.get(&t.id).map(|s| now.duration_since(*s)).unwrap_or(Duration::from_secs(0));
-            if idle >= Duration::from_secs(300) {
+            if idle >= sleep_after() {
                 sleepers.push(t.id);
             }
         }
+        self.discard_tabs(now, active);
         for id in sleepers {
             if let Some(v) = self.tabs.iter().find(|t| t.id == id).and_then(|t| t.view.as_ref()) {
                 let _ = v.set_memory_usage_level(MemoryUsageLevel::Low);
@@ -1138,6 +1217,33 @@ impl App {
                 }
             }
             self.asleep.insert(id);
+        }
+    }
+
+    fn discard_tabs(&mut self, now: std::time::Instant, active: Option<u32>) {
+        if !self.core.store.borrow().cfg["memorySaver"].as_bool().unwrap_or(true) {
+            return;
+        }
+        let pair = self.split.map(|(a, b)| [a, b]).unwrap_or([0, 0]);
+        let mut gone = Vec::new();
+        for t in self.tabs.iter_mut() {
+            if Some(t.id) == active || t.view.is_none() || t.private || t.audio || pair.contains(&t.id) || !self.asleep.contains(&t.id) {
+                continue;
+            }
+            let idle = self.seen.get(&t.id).map(|s| now.duration_since(*s)).unwrap_or(Duration::from_secs(0));
+            if idle >= discard_after() {
+                t.view = None;
+                t.loading = false;
+                gone.push(t.id);
+            }
+        }
+        for id in &gone {
+            self.asleep.remove(id);
+            perms::drop_tab(*id);
+        }
+        if !gone.is_empty() {
+            dbg(&format!("discarded {} tabs", gone.len()));
+            self.sync();
         }
     }
 
@@ -1267,6 +1373,7 @@ impl App {
                 }
             } else {
                 let _ = v.set_visible(false);
+                let _ = v.set_memory_usage_level(MemoryUsageLevel::Low);
             }
         }
         if self.pop_kind == "find" {
@@ -1275,12 +1382,88 @@ impl App {
         self.read_zoom();
         self.sync();
         self.schedule_capture(tid, 900);
+        if self.pop_kind == "perm" {
+            self.pop_hide();
+        }
+        if perms::pending_for(tid).is_some() {
+            self.perm_show();
+        }
+    }
+
+    fn perm_show(&mut self) {
+        let Some(tid) = self.cur().map(|t| t.id) else { return };
+        let Some((pid, origin, kind)) = perms::pending_for(tid) else {
+            if self.pop_kind == "perm" {
+                self.pop_hide();
+            }
+            return;
+        };
+        if self.pop_kind == "perm" || self.perm_data.is_some() {
+            self.sync();
+            return;
+        }
+        let host = origin.split_once("://").map(|x| x.1.to_string()).unwrap_or(origin.clone());
+        let d = json!({"id": pid, "host": host, "l": perms::label(&kind), "i": perms::icon(&kind), "k": kind});
+        self.sync();
+        let _ = self.bar.evaluate_script("send('panel:perm:'+at('perm'))");
+        self.perm_data = Some(d);
+    }
+
+    fn perm_answer(&mut self, pid: u64, how: &str) {
+        let allow = how != "block";
+        let mut done = None;
+        for id in perms::same_request(pid) {
+            if let Some(p) = perms::answer(id, allow) {
+                done = Some(p);
+            }
+        }
+        if let Some(p) = done {
+            if how != "once" && !self.tabs.iter().any(|t| t.id == p.tab && t.private) {
+                let mut s = self.store();
+                let mut all = s.cfg["perms"].as_object().cloned().unwrap_or_default();
+                let site = all.entry(p.origin.clone()).or_insert_with(|| json!({}));
+                site[p.kind.as_str()] = json!(if allow { "allow" } else { "block" });
+                s.set("perms", Value::Object(all));
+            }
+        }
+        self.pop_hide();
+        self.sync();
+        if self.cur().map(|t| perms::pending_for(t.id).is_some()).unwrap_or(false) {
+            self.perm_show();
+        }
+    }
+
+    fn site_perm_cycle(&mut self, kind: &str) {
+        let Some(origin) = self.cur().map(|t| perms::origin_of(&t.url)).filter(|o| !o.is_empty()) else { return };
+        let mut s = self.store();
+        let mut all = s.cfg["perms"].as_object().cloned().unwrap_or_default();
+        let site = all.entry(origin.clone()).or_insert_with(|| json!({}));
+        let next = match site[kind].as_str() {
+            Some("allow") => Some("block"),
+            Some("block") => None,
+            _ => Some("allow"),
+        };
+        if let Some(obj) = site.as_object_mut() {
+            match next {
+                Some(v) => {
+                    obj.insert(kind.to_string(), json!(v));
+                }
+                None => {
+                    obj.remove(kind);
+                }
+            }
+            if obj.is_empty() {
+                all.remove(&origin);
+            }
+        }
+        s.set("perms", Value::Object(all));
     }
 
     fn close(&mut self, i: usize) {
         if i >= self.tabs.len() {
             return;
         }
+        perms::drop_tab(self.tabs[i].id);
         let was_active = i == self.active;
         let t = self.tabs.remove(i);
         if t.thumb > 0 {
@@ -1611,6 +1794,7 @@ impl App {
             "split": pair.is_some(),
             "look": look::internal_css(&store),
             "dl": self.dl_status(),
+            "perm": t.and_then(|t| perms::pending_for(t.id)).map(|(_, _, k)| json!({"i": perms::icon(&k), "l": perms::label(&k)})).unwrap_or(Value::Null),
         });
         drop(b);
         let mut v = self.vpn_json();
@@ -1689,7 +1873,7 @@ impl App {
             self.pop_hide();
             return;
         }
-        if self.last_hide.0 == kind && self.last_hide.1.elapsed() < Duration::from_millis(300) && kind != "tab" && kind != "bm" {
+        if self.last_hide.0 == kind && self.last_hide.1.elapsed() < Duration::from_millis(300) && kind != "tab" && kind != "bm" && kind != "perm" {
             return;
         }
         self.pop_ctx = extra;
@@ -1738,6 +1922,16 @@ impl App {
                 let mut d = self.vpn_json();
                 d["countries"] = json!(vpn::COUNTRIES.iter().map(|(c, n)| json!([c, n])).collect::<Vec<_>>());
                 self.pop_open("vpn", d, x, y, 320.0, true, true);
+            }
+            "perm" => {
+                let (x, y) = self.screen_pt(right + 4.0, bottom + 2.0);
+                if let Some(d) = self.perm_data.take() {
+                    self.pop_open("perm", d, x, y, 320.0, true, false);
+                } else if let Some(tid) = self.cur().map(|t| t.id) {
+                    if perms::pending_for(tid).is_some() {
+                        self.perm_show();
+                    }
+                }
             }
             "shield" => {
                 let (x, y) = self.screen_pt(right + 120.0, bottom + 2.0);
@@ -2476,6 +2670,7 @@ impl App {
         self.window.set_background_color(Some(ui::hex_rgba(t.tab)));
         self.pop_win.set_background_color(Some(ui::hex_rgba(t.tab)));
         let _ = self.pop.set_background_color(ui::hex_rgba(t.tab));
+        let _ = self.bar.set_background_color(ui::hex_rgba(t.bg));
         self.sync();
     }
 
@@ -2484,12 +2679,31 @@ impl App {
         let ctx = self.pop_ctx;
         let first_sugg = self.sugg.first().map(|s| s.title.clone());
         let keep = id.starts_with("zoom") || id == "fs" || id.starts_with("vpn:") || id.starts_with("shield:") || id.starts_with("find") || id.starts_with("qr:") || (id.starts_with("dl:") && !["dl:open", "dl:folder", "dl:dir", "dl:retry"].iter().any(|p| id.starts_with(p)));
-        if !keep || id == "shield:settings" || id == "shield:dash" {
+        if !keep || id == "shield:settings" || id == "shield:dash" || id == "shield:perms" {
             self.pop_hide();
         }
         if let Some(rest) = id.strip_prefix("dl:") {
             let rest = rest.to_string();
             self.dl_action(&rest);
+            return;
+        }
+        if let Some(rest) = id.strip_prefix("perm:") {
+            if let Some((how, pid)) = rest.split_once(':') {
+                if let Ok(pid) = pid.parse::<u64>() {
+                    let how = how.to_string();
+                    self.perm_answer(pid, &how);
+                }
+            }
+            return;
+        }
+        if let Some(kind) = id.strip_prefix("shield:perm:") {
+            let kind = kind.to_string();
+            self.site_perm_cycle(&kind);
+            self.panel_refresh("shield");
+            return;
+        }
+        if id == "shield:perms" {
+            self.open_internal("settings#perms");
             return;
         }
         if let Some(b64) = id.strip_prefix("qr:save:") {
@@ -2609,6 +2823,10 @@ impl App {
         d["blocked"] = json!(t.map(|t| t.shield.blocked.get()).unwrap_or(0));
         d["forget"] = json!(self.forget_list().contains(&reg));
         d["site"] = json!(reg);
+        let origin = t.map(|t| perms::origin_of(&t.url)).unwrap_or_default();
+        if !origin.is_empty() {
+            d["perms"] = json!(perms::site_list(&self.core.store.borrow().cfg, &origin));
+        }
     }
 
     fn panel_refresh(&mut self, kind: &str) {
@@ -3120,6 +3338,9 @@ impl App {
                     if started && host_of(&url) != host_of(&tab.url) && !is_internal(&url) {
                         tab.fav.clear();
                     }
+                    if started && perms::origin_of(&url) != perms::origin_of(&tab.url) {
+                        perms::drop_tab(id);
+                    }
                     if is_internal(&url) {
                         tab.fav = logo;
                     }
@@ -3336,6 +3557,14 @@ impl App {
                 self.panel_refresh("dl");
             }
             Ev::Capture(id) => self.capture(id),
+            Ev::ImportDone(meta, added, failed) => self.import_report(*meta, added, failed),
+            Ev::Perm(tab, _) => {
+                if self.cur().map(|t| t.id) == Some(tab) {
+                    self.perm_show();
+                } else {
+                    self.sync();
+                }
+            }
             Ev::Update(tag, st) => {
                 let js = match st {
                     0 => format!("utoast({},'')", Value::String(format!("Updating Brust to {}\u{2026}", tag))),
@@ -3457,7 +3686,7 @@ impl App {
             }
             Ev::Deactivated(which) => {
                 dbg(&format!("deactivated {} kind={}", which, self.pop_kind));
-                if which == 1 && self.pop_kind != "suggest" && !self.pop_kind.is_empty() {
+                if which == 1 && self.pop_kind != "suggest" && self.pop_kind != "perm" && !self.pop_kind.is_empty() {
                     self.pop_hide();
                 } else if which == 0 && self.pop_kind == "suggest" {
                     self.pop_hide();
@@ -3513,6 +3742,21 @@ fn auth_popup(url: &str) -> bool {
         return true;
     }
     ["/oauth", "/oauth2/", "/authorize", "/openid", "/sso/", "/saml"].iter().any(|k| path.starts_with(k) || path.contains(&format!("{}", k)) && path.contains("auth"))
+}
+
+fn test_secs(name: &str) -> Option<u64> {
+    if sys::suffix().is_empty() {
+        return None;
+    }
+    std::env::var(name).ok().and_then(|v| v.parse().ok())
+}
+
+fn sleep_after() -> Duration {
+    Duration::from_secs(test_secs("BRUST_SLEEP_SECS").unwrap_or(300))
+}
+
+fn discard_after() -> Duration {
+    Duration::from_secs(test_secs("BRUST_DISCARD_SECS").unwrap_or(20 * 60))
 }
 
 fn ipc_trusted(src: &str) -> bool {
@@ -3636,6 +3880,21 @@ fn main() {
                 } else {
                     let _ = std::fs::create_dir_all(sys::data_dir());
                     let _ = std::fs::write(&marker, b"1");
+                }
+            }
+        } else if inst.exists() && me.is_some() && me != inst.canonicalize().ok() {
+            let mine = env!("CARGO_PKG_VERSION");
+            if let Some(have) = sys::file_version(&inst) {
+                if updater::newer(mine, &have)
+                    && sys::ask(0, &format!("Update the installed Brust from {} to {}?\n\nYour tabs, settings and sign-ins are kept.", have, mine))
+                {
+                    match sys::install() {
+                        Ok(exe) => {
+                            let _ = std::process::Command::new(exe).spawn();
+                            return;
+                        }
+                        Err(e) => sys::tell(&format!("Update failed: {}", e)),
+                    }
                 }
             }
         }
@@ -3833,6 +4092,7 @@ fn main() {
         pop_pending: None,
         pop_geom: (0, 0, 280.0, false),
         pop_ctx: 0,
+        perm_data: None,
         was_min: false,
         sugg: Vec::new(),
         sugg_sel: 0,

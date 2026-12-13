@@ -90,10 +90,9 @@ pub fn sources() -> Vec<(String, PathBuf)> {
     let local = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default());
     let mut out = Vec::new();
     for (name, rel) in GECKO {
-        if let Some(p) = ini_profile(&appdata.join(rel)) {
-            if p.exists() {
-                out.push((name.to_string(), p));
-            }
+        let found = [appdata.join(rel), local.join(rel)].into_iter().find_map(|root| ini_profile(&root).filter(|p| p.exists()));
+        if let Some(p) = found {
+            out.push((name.to_string(), p));
         }
     }
     for (name, rel, roaming) in CHROMIUM {
@@ -177,6 +176,7 @@ fn chromium_cookies(profile: &Path, tmp: &Path, imp: &mut Imported) {
     let cipher = key.as_ref().and_then(|k| Aes256Gcm::new_from_slice(k).ok());
     let now = crate::store::now() as f64;
     let mut locked = 0usize;
+    let mut app_bound = 0usize;
     for (host, name, plain, enc, path, expires, secure, http_only, same_site) in rows.flatten() {
         if expires == 0 {
             continue;
@@ -200,6 +200,9 @@ fn chromium_cookies(profile: &Path, tmp: &Path, imp: &mut Imported) {
                 out.drain(0..32);
             }
             String::from_utf8_lossy(&out).to_string()
+        } else if enc.starts_with(b"v20") {
+            app_bound += 1;
+            continue;
         } else {
             locked += 1;
             continue;
@@ -220,8 +223,25 @@ fn chromium_cookies(profile: &Path, tmp: &Path, imp: &mut Imported) {
             },
         });
     }
+    if app_bound > 0 {
+        imp.notes.push(format!(
+            "{} sign-in cookie{} could not be imported because {} locks them so only {} itself can read them (App-Bound Encryption, added in Chrome 127). No other browser can import these, Firefox and LibreWolf included. Sign in to those sites again in Brust",
+            app_bound,
+            if app_bound == 1 { "" } else { "s" },
+            imp.source,
+            imp.source
+        ));
+    }
     if locked > 0 {
-        imp.notes.push(format!("{} sign-ins are locked by {}'s own encryption and could not be imported", locked, imp.source));
+        imp.notes.push(format!(
+            "{} sign-in cookie{} could not be decrypted. They may belong to another Windows user or {} may need to be opened once first",
+            locked,
+            if locked == 1 { "" } else { "s" },
+            imp.source
+        ));
+    }
+    if key.is_none() && app_bound + locked == 0 && imp.cookies.is_empty() {
+        imp.notes.push(format!("{}'s cookie key could not be read", imp.source));
     }
 }
 
@@ -375,6 +395,9 @@ pub fn run(source: &str, profile: &Path, data: &Path) -> Imported {
         chromium_cookies(profile, &tmp, &mut imp);
         chromium_history(profile, &tmp, &mut imp);
         chromium_bookmarks(profile, &mut imp);
+        if let Some(db) = open_copy(profile, "Login Data", &tmp) {
+            imp.passwords = db.query_row("SELECT COUNT(*) FROM logins WHERE blacklisted_by_user = 0", [], |r| r.get::<_, i64>(0)).unwrap_or(0) as usize;
+        }
         let _ = std::fs::remove_dir_all(&tmp);
         return imp;
     }
@@ -391,6 +414,9 @@ pub fn run(source: &str, profile: &Path, data: &Path) -> Imported {
         }
     }
     imp.passwords = password_count(profile, &tmp);
+    if source == "Mullvad Browser" && imp.cookies.is_empty() && imp.history.is_empty() {
+        imp.notes.push("Mullvad Browser is always in private mode unless you change it, so it keeps no history or sign-ins to import".into());
+    }
     let _ = std::fs::remove_dir_all(&tmp);
     imp
 }

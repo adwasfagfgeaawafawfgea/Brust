@@ -9,27 +9,32 @@ pub struct Theme {
     pub dim: &'static str,
     pub field: &'static str,
     pub light: bool,
+    pub glass: bool,
 }
 
 pub const THEMES: &[Theme] = &[
-    Theme { id: "wolf", name: "LibreWolf", bg: "#1c1b22", tab: "#2b2a33", hov: "#35343a", line: "#3f3e47", fg: "#fbfbfe", dim: "#a8a7b0", field: "#1c1b22", light: false },
-    Theme { id: "wolflight", name: "LibreWolf Light", bg: "#f0f0f4", tab: "#f9f9fb", hov: "#e7e7ec", line: "#d9d9de", fg: "#15141a", dim: "#5b5b66", field: "#ffffff", light: true },
-    Theme { id: "rust", name: "Rust", bg: "#16110f", tab: "#261c18", hov: "#2f231e", line: "#3d2e27", fg: "#f3e9e3", dim: "#a8968b", field: "#1b1512", light: false },
-    Theme { id: "amoled", name: "Black", bg: "#000000", tab: "#0d0d0d", hov: "#161616", line: "#222222", fg: "#f2f2f2", dim: "#8c8c8c", field: "#070707", light: false },
-    Theme { id: "frost", name: "Frost", bg: "#242933", tab: "#2e3440", hov: "#353c4a", line: "#434c5e", fg: "#eceff4", dim: "#a3abbb", field: "#262b35", light: false },
-    Theme { id: "violet", name: "Violet", bg: "#1b1823", tab: "#282433", hov: "#312c3e", line: "#3d374d", fg: "#f1edf8", dim: "#a59db5", field: "#1e1b27", light: false },
-    Theme { id: "slate", name: "Slate", bg: "#0f1419", tab: "#1a2129", hov: "#212a33", line: "#2c3640", fg: "#e7edf3", dim: "#8d9aa7", field: "#121920", light: false },
-    Theme { id: "plum", name: "Plum", bg: "#1a1016", tab: "#2a1a24", hov: "#33202c", line: "#43293a", fg: "#f6e8f0", dim: "#b391a5", field: "#1e1219", light: false },    Theme { id: "midnight", name: "Midnight", bg: "#0f0f13", tab: "#1d1d24", hov: "#17171d", line: "#2a2a33", fg: "#ececf1", dim: "#8b8b96", field: "#131318", light: false },
-    Theme { id: "graphite", name: "Graphite", bg: "#141414", tab: "#232323", hov: "#1c1c1c", line: "#333333", fg: "#efefef", dim: "#9a9a9a", field: "#181818", light: false },
-    Theme { id: "ocean", name: "Ocean", bg: "#0a111d", tab: "#14203a", hov: "#101a2d", line: "#22324f", fg: "#e6edf7", dim: "#8a9ab3", field: "#0d1626", light: false },
-    Theme { id: "forest", name: "Forest", bg: "#0c130f", tab: "#17231b", hov: "#111b15", line: "#253629", fg: "#e6f0e8", dim: "#8da394", field: "#0f1813", light: false },
-    Theme { id: "rose", name: "Rose", bg: "#160e13", tab: "#291922", hov: "#1f131a", line: "#3b2531", fg: "#f6e9ef", dim: "#b08a9b", field: "#1b1117", light: false },
-    Theme { id: "mocha", name: "Mocha", bg: "#191411", tab: "#29211c", hov: "#211b17", line: "#3a2f28", fg: "#f1e8e1", dim: "#a6978a", field: "#1e1814", light: false },
-    Theme { id: "light", name: "Light", bg: "#dcdfe5", tab: "#f6f7f9", hov: "#e7e9ed", line: "#cfd3da", fg: "#1c1d22", dim: "#666a74", field: "#ffffff", light: true },
-    Theme { id: "sakura", name: "Sakura", bg: "#f3e6ea", tab: "#fcf5f7", hov: "#f4e9ed", line: "#e6d2d9", fg: "#2b1f24", dim: "#806a73", field: "#ffffff", light: true },
-    Theme { id: "mint", name: "Mint", bg: "#e1efe8", tab: "#f5fbf8", hov: "#e9f4ef", line: "#cfe2d8", fg: "#1a2620", dim: "#5f7468", field: "#ffffff", light: true },
-    Theme { id: "sky", name: "Sky", bg: "#dfe9f5", tab: "#f6f9fd", hov: "#e8eff8", line: "#cddbeb", fg: "#18212c", dim: "#5c6b7d", field: "#ffffff", light: true },    Theme { id: "paper", name: "Paper", bg: "#e8e2d6", tab: "#f8f4ec", hov: "#efe9de", line: "#d8d0c2", fg: "#2a2520", dim: "#7a7064", field: "#fffdf8", light: true },
+    Theme { id: "glass", name: "Glass", bg: "#0d0f16", tab: "#161925", hov: "#1d2130", line: "#2a2f40", fg: "#f3f5fb", dim: "#a7aec0", field: "#11131b", light: false, glass: true },
+    Theme { id: "wolf", name: "LibreWolf", bg: "#1c1b22", tab: "#2b2a33", hov: "#35343a", line: "#3f3e47", fg: "#fbfbfe", dim: "#a8a7b0", field: "#1c1b22", light: false, glass: false },
+    Theme { id: "wolflight", name: "LibreWolf Light", bg: "#f0f0f4", tab: "#f9f9fb", hov: "#e7e7ec", line: "#d9d9de", fg: "#15141a", dim: "#5b5b66", field: "#ffffff", light: true, glass: false },
+    Theme { id: "rust", name: "Rust", bg: "#16110f", tab: "#261c18", hov: "#2f231e", line: "#3d2e27", fg: "#f3e9e3", dim: "#a8968b", field: "#1b1512", light: false, glass: false },
+    Theme { id: "amoled", name: "Black", bg: "#000000", tab: "#0d0d0d", hov: "#161616", line: "#222222", fg: "#f2f2f2", dim: "#8c8c8c", field: "#070707", light: false, glass: false },
+    Theme { id: "frost", name: "Frost", bg: "#242933", tab: "#2e3440", hov: "#353c4a", line: "#434c5e", fg: "#eceff4", dim: "#a3abbb", field: "#262b35", light: false, glass: false },
+    Theme { id: "violet", name: "Violet", bg: "#1b1823", tab: "#282433", hov: "#312c3e", line: "#3d374d", fg: "#f1edf8", dim: "#a59db5", field: "#1e1b27", light: false, glass: false },
+    Theme { id: "slate", name: "Slate", bg: "#0f1419", tab: "#1a2129", hov: "#212a33", line: "#2c3640", fg: "#e7edf3", dim: "#8d9aa7", field: "#121920", light: false, glass: false },
+    Theme { id: "plum", name: "Plum", bg: "#1a1016", tab: "#2a1a24", hov: "#33202c", line: "#43293a", fg: "#f6e8f0", dim: "#b391a5", field: "#1e1219", light: false, glass: false },    Theme { id: "midnight", name: "Midnight", bg: "#0f0f13", tab: "#1d1d24", hov: "#17171d", line: "#2a2a33", fg: "#ececf1", dim: "#8b8b96", field: "#131318", light: false, glass: false },
+    Theme { id: "graphite", name: "Graphite", bg: "#141414", tab: "#232323", hov: "#1c1c1c", line: "#333333", fg: "#efefef", dim: "#9a9a9a", field: "#181818", light: false, glass: false },
+    Theme { id: "ocean", name: "Ocean", bg: "#0a111d", tab: "#14203a", hov: "#101a2d", line: "#22324f", fg: "#e6edf7", dim: "#8a9ab3", field: "#0d1626", light: false, glass: false },
+    Theme { id: "forest", name: "Forest", bg: "#0c130f", tab: "#17231b", hov: "#111b15", line: "#253629", fg: "#e6f0e8", dim: "#8da394", field: "#0f1813", light: false, glass: false },
+    Theme { id: "rose", name: "Rose", bg: "#160e13", tab: "#291922", hov: "#1f131a", line: "#3b2531", fg: "#f6e9ef", dim: "#b08a9b", field: "#1b1117", light: false, glass: false },
+    Theme { id: "mocha", name: "Mocha", bg: "#191411", tab: "#29211c", hov: "#211b17", line: "#3a2f28", fg: "#f1e8e1", dim: "#a6978a", field: "#1e1814", light: false, glass: false },
+    Theme { id: "light", name: "Light", bg: "#dcdfe5", tab: "#f6f7f9", hov: "#e7e9ed", line: "#cfd3da", fg: "#1c1d22", dim: "#666a74", field: "#ffffff", light: true, glass: false },
+    Theme { id: "sakura", name: "Sakura", bg: "#f3e6ea", tab: "#fcf5f7", hov: "#f4e9ed", line: "#e6d2d9", fg: "#2b1f24", dim: "#806a73", field: "#ffffff", light: true, glass: false },
+    Theme { id: "mint", name: "Mint", bg: "#e1efe8", tab: "#f5fbf8", hov: "#e9f4ef", line: "#cfe2d8", fg: "#1a2620", dim: "#5f7468", field: "#ffffff", light: true, glass: false },
+    Theme { id: "sky", name: "Sky", bg: "#dfe9f5", tab: "#f6f9fd", hov: "#e8eff8", line: "#cddbeb", fg: "#18212c", dim: "#5c6b7d", field: "#ffffff", light: true, glass: false },    Theme { id: "paper", name: "Paper", bg: "#e8e2d6", tab: "#f8f4ec", hov: "#efe9de", line: "#d8d0c2", fg: "#2a2520", dim: "#7a7064", field: "#fffdf8", light: true, glass: false },
 ];
+
+pub const GLASS_BAR: &str = "linear-gradient(100deg,rgba(58,77,150,.34),rgba(108,61,134,.26) 55%,rgba(28,95,115,.3)),#0b0d15";
+pub const GLASS_PAGE: &str = "radial-gradient(1100px 760px at 8% -8%,#3a4d96 0%,transparent 62%),radial-gradient(900px 700px at 108% 18%,#6c3d86 0%,transparent 58%),radial-gradient(1000px 900px at 46% 118%,#1c5f73 0%,transparent 62%),#0a0c13";
 
 pub fn theme(id: &str) -> &'static Theme {
     THEMES.iter().find(|t| t.id == id).unwrap_or(&THEMES[0])
@@ -42,6 +47,17 @@ pub fn acc_fg(accent: &str) -> &'static str {
 }
 
 pub fn css_vars(t: &Theme, accent: &str) -> String {
+    if t.glass {
+        return format!(
+            "--bg:rgba(14,16,24,.42);--tab:rgba(255,255,255,.075);--hov:rgba(255,255,255,.11);--line:rgba(255,255,255,.13);--fg:{};--dim:{};--field:rgba(0,0,0,.24);--acc:{};--sh:rgba(255,255,255,.12);--sel:rgba(255,255,255,.15);--fieldf:rgba(255,255,255,.12);--accfg:{};--bf:blur(24px) saturate(1.6);--pagebg:{};--tbg:{}",
+            t.fg,
+            t.dim,
+            accent,
+            acc_fg(accent),
+            GLASS_PAGE,
+            GLASS_BAR
+        );
+    }
     format!(
         "--bg:{};--tab:{};--hov:{};--line:{};--fg:{};--dim:{};--field:{};--acc:{};--sh:{};--sel:{};--fieldf:{};--accfg:{}",
         t.bg,
@@ -68,7 +84,7 @@ pub fn hex_rgba(h: &str) -> (u8, u8, u8, u8) {
 pub const TOOLBAR: &str = r###"<!doctype html><html><head><meta charset="utf-8"><style>
 :root{--bg:#1c1b22;--tab:#2b2a33;--hov:#35343a;--line:#3a3944;--fg:#fbfbfe;--dim:#a8a7b0;--field:#1c1b22;--fieldf:#42414d;--sel:#42414d;--acc:#00acff;--sh:#ffffff1a}
 *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-drag:none}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:13px var(--uif,"Segoe UI Variable Text","Segoe UI",sans-serif)}
+html,body{height:100%;overflow:hidden;background:var(--tbg,var(--bg));color:var(--fg);font:13px var(--uif,"Segoe UI Variable Text","Segoe UI",sans-serif)}
 .ic{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal;line-height:1;display:inline-block}
 #top{display:flex;height:42px;align-items:center;padding-left:4px}
 #tabs{position:relative;display:flex;flex:0 1 auto;min-width:0;max-width:calc(100% - 190px);height:42px;padding:4px 2px;gap:2px;overflow:hidden;align-items:stretch}
@@ -130,6 +146,8 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:
 .ib:hover{background:var(--sh);opacity:1}
 .ib.on{color:var(--acc);opacity:1}
 #shield.off{opacity:.35}
+#perm{gap:6px;color:var(--acc);opacity:1;background:color-mix(in srgb,var(--acc) 16%,transparent);font-size:12px}
+#perm:hover{background:color-mix(in srgb,var(--acc) 26%,transparent)}
 #vpn{font-size:15px}
 #vpn.voff,#vpn.verr{color:#ff6a75}
 #vpn.von{color:#54ffbd}
@@ -166,7 +184,7 @@ body.max .edge{display:none}
 <div class="nb" id="fwd" title="Forward (Alt+Right)"><i class="ic">&#xE72A;</i></div>
 <div class="nb" id="rl" title="Reload (F5)"><i class="ic" id="rli">&#xE72C;</i></div>
 <div id="addrw"><i class="ic" id="lock">&#xE721;</i><input id="addr" spellcheck="false" autocomplete="off"><div id="pretty"></div>
-<div id="inbox"><div class="ib" id="shield" title="Ad blocker"><i class="ic">&#xEA18;</i></div><div class="ib" id="star" title="Bookmark (Ctrl+D)"><i class="ic" id="stari">&#xE734;</i></div></div></div>
+<div id="inbox"><div class="ib" id="perm" style="display:none"><i class="ic" id="permi"></i><span>Permission</span></div><div class="ib" id="shield" title="Ad blocker"><i class="ic">&#xEA18;</i></div><div class="ib" id="star" title="Bookmark (Ctrl+D)"><i class="ic" id="stari">&#xE734;</i></div></div></div>
 <div class="nb" id="split" title="Exit split view (Ctrl+Shift+S)" style="display:none"><i class="ic">&#xE89A;</i></div>
 <div class="nb" id="dl" title="Downloads (Ctrl+J)" style="display:none"><i class="ring"></i><i class="ic">&#xE896;</i></div>
 <div class="nb voff" id="vpn" title="VPN"><i class="ic">&#xE72E;</i></div>
@@ -196,7 +214,7 @@ $('top').addEventListener('mousedown',e=>{if(e.button!==0)return;const t=e.targe
 $('add').onclick=()=>send('new');$('min').onclick=()=>send('min');$('max').onclick=()=>send('max');$('cls').onclick=()=>send('quit');
 $('back').onclick=()=>send('back');$('fwd').onclick=()=>send('fwd');$('rl').onclick=()=>send('reload');
 const at=(id,dy)=>{const r=$(id).getBoundingClientRect();return Math.round(r.left)+':'+Math.round(r.right)+':'+Math.round(r.bottom+(dy||4))};
-$('menu').onclick=()=>send('panel:menu:'+at('menu'));$('vpn').onclick=()=>send('panel:vpn:'+at('vpn'));$('shield').onclick=()=>send('panel:shield:'+at('shield'));$('star').onclick=()=>send('star');
+$('menu').onclick=()=>send('panel:menu:'+at('menu'));$('vpn').onclick=()=>send('panel:vpn:'+at('vpn'));$('shield').onclick=()=>send('panel:shield:'+at('shield'));$('perm').onclick=()=>send('panel:perm:'+at('perm'));$('star').onclick=()=>send('star');
 $('toast').onclick=()=>send('toast');$('split').onclick=()=>send('split');$('dl').onclick=()=>send('panel:dl:'+at('dl'));
 function openDl(){send('panel:dl:'+at($('dl').style.display==='none'?'menu':'dl'))}
 let dlSeq=null,dlOk=null;
@@ -211,9 +229,9 @@ tabsEl.addEventListener('mousedown',e=>{const t=e.target.closest('.tab');if(!t)r
  if(e.button===1){e.preventDefault();send('close:'+i);return}
  if(e.button!==0||e.target.closest('.x')||e.target.closest('.au'))return;
  send('tab:'+i);drag={i,x:e.clientX,el:t,moved:false,to:i}});
-document.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(!drag.moved&&Math.abs(dx)<6)return;drag.moved=true;drag.el.classList.add('drag');drag.el.style.transform='translateX('+dx+'px)';
+document.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x;if(!drag.moved&&Math.abs(dx)<6)return;if(!drag.moved)drag.el=tabsEl.querySelector('.tab[data-i="'+drag.i+'"]')||drag.el;drag.moved=true;drag.el.classList.add('drag');drag.el.style.transform='translateX('+dx+'px)';
  const list=[...tabsEl.querySelectorAll('.tab')];let to=drag.i;list.forEach((t,j)=>{if(j===drag.i)return;const r=t.getBoundingClientRect(),mid=r.left+r.width/2;if(j>drag.i&&e.clientX>mid)to=Math.max(to,j);if(j<drag.i&&e.clientX<mid)to=Math.min(to,j)});drag.to=to});
-document.addEventListener('mouseup',()=>{if(!drag)return;const d=drag;drag=null;d.el.classList.remove('drag');d.el.style.transform='';if(d.moved&&d.to!==d.i){lastTabs='';send('move:'+d.i+':'+d.to)}});
+document.addEventListener('mouseup',()=>{if(!drag)return;const d=drag;drag=null;d.el.classList.remove('drag');d.el.style.transform='';if(d.moved&&d.to!==d.i){lastTabs='';send('move:'+d.i+':'+d.to)}else if(d.moved&&S){lastTabs='';render(S)}});
 tabsEl.addEventListener('click',e=>{const x=e.target.closest('.x');if(x){send('close:'+x.dataset.x);return}const a=e.target.closest('.au');if(a)send('mute:'+a.dataset.a)});
 tabsEl.addEventListener('contextmenu',e=>{const t=e.target.closest('.tab');if(!t)return;e.preventDefault();send('panel:tab:'+e.clientX+':'+(e.clientX+1)+':'+e.clientY+':'+t.dataset.i)});
 tabsEl.addEventListener('auxclick',e=>e.preventDefault());
@@ -244,12 +262,13 @@ let toastT=0;function utoast(t,b){const e=$('utoast');e.querySelector('span').te
 function utoastHide(){$('utoast').classList.remove('show')}
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3200)}
 function render(s){S=s;if(s.theme)document.documentElement.style.cssText=s.theme;document.body.classList.toggle('max',s.max);document.body.classList.toggle('bm',!!s.bm);$('maxi').textContent=s.max?'':'';
- const j=JSON.stringify(s.tabs)+s.active;if(j!==lastTabs&&!drag){lastTabs=j;
+ const j=JSON.stringify(s.tabs)+s.active;if(j!==lastTabs&&!(drag&&drag.moved)){lastTabs=j;
   tabsEl.innerHTML=s.tabs.map((x,i)=>'<div class="tab'+(i===s.active?' on':'')+(x.pn?' pin':'')+(x.pn&&x.a?' au1':'')+(x.s?' sp':'')+(x.mi?' mi':'')+(x.p?' pv':'')+'" data-i="'+i+'"><span class="sep"></span><span class="fav">'+(x.l?'<i class="spin"></i>':(x.f?'<img src="'+esc(x.f)+'">':'<i class="ic">'+(x.p?'':'')+'</i>'))+'</span><span class="tt">'+esc(x.t)+'</span>'+((x.a||x.m)?'<span class="au" data-a="'+i+'" title="'+(x.m?'Unmute':'Mute')+' tab"><i class="ic">'+(x.m?'':'')+'</i></span>':'')+'<span class="x" data-x="'+i+'"><i class="ic"></i></span></div>').join('');
   tabsEl.querySelectorAll('img').forEach(im=>im.onerror=()=>im.replaceWith(globe()));fitTabs()}
  $('rli').textContent=s.loading?'':'';$('rl').title=s.loading?'Stop':'Reload (F5)';
  $('back').classList.toggle('off',!s.back);$('fwd').classList.toggle('off',!s.fwd);
  $('star').classList.toggle('on',!!s.star);$('stari').textContent=s.star?'':'';$('star').style.display=s.internal?'none':'';
+ const pm=s.perm;$('perm').style.display=pm&&!s.internal?'':'none';if(pm){$('permi').textContent=pm.i;$('perm').title='This site wants to: '+pm.l}
  const sh=s.shield||{};$('shield').classList.toggle('off',!sh.on);$('shield').style.display=s.internal?'none':'';
  $('shield').title=sh.on?'Ad blocker is on':'Ad blocker is off';
  const dd=s.dl||{};const de=$('dl');de.style.display=dd.show?'':'none';de.classList.toggle('act',dd.act>0);de.style.setProperty('--p',Math.max(0,dd.pct||0)+'%');

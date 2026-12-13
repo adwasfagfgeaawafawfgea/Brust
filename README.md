@@ -10,7 +10,7 @@ Brust is a plain, fast browser with privacy features switched on from the start.
 
 Get `Brust.exe` from the [Releases](../../releases) page and run it. It is a single file. Nothing else needs to be installed on Windows 10 or 11.
 
-On first run, Brust asks whether to install itself for your user. Installing adds it to the Start menu. Choose No to run it from its folder without installing. To make it your default browser, go to Settings, then General, then Make default.
+On first run, Brust asks whether to install itself for your user. Installing adds it to the Start menu. Choose No to run it from its folder without installing. If an older Brust is already installed, running a newer `Brust.exe` offers to update it, keeping your tabs, settings and sign-ins. To make it your default browser, go to Settings, then General, then Make default.
 
 ## Features
 
@@ -32,6 +32,7 @@ On first run, Brust asks whether to install itself for your user. Installing add
 - Sites you choose are forgotten when you close their tabs, so you are signed out next time.
 - Private tabs.
 - Websites can't talk to the browser's own pages. Only Brust's own pages can change settings.
+- Sites must ask before using your location, camera, microphone, notifications, clipboard and other features. A Permission button appears in the address bar, and you can allow, block or allow just once. Settings > Site permissions lists every site you answered and sets the default for each permission.
 
 **VPN**
 - The built-in VPN runs over Tor. It's free, and you can pick the country websites see you in.
@@ -40,11 +41,13 @@ On first run, Brust asks whether to install itself for your user. Installing add
 
 **Everyday**
 - Tabs open instantly, because a new tab is kept ready in the background.
+- Memory saver unloads tabs you haven't used for 20 minutes and reloads them when you click them. Private tabs and tabs playing sound are never unloaded. Hidden tabs and a minimized window use less memory too.
 - Closing a tab takes you back to the tab you were on before.
-- Twenty themes, a custom accent colour and a custom logo colour.
+- Twenty-one themes, including Glass (translucent, frosted surfaces over a soft gradient), a custom accent colour and a custom logo colour.
+- Your own picture as the new tab background. By default the whole picture is shown, sized to the window, and a zoom slider lets you fill more of the screen.
 - The new tab page has your shortcuts, a "Jump back in" row and seasonal decorations: snow and lights at Christmas, plus New Year, Easter and Halloween.
 - Search with DuckDuckGo, Google, Bing, Brave, Startpage, Ecosia, Qwant, Mojeek, Kagi, Perplexity, Yahoo, YouTube or Wikipedia. Any search can also use a different engine just for that search.
-- Imports sign-ins, history and bookmarks from LibreWolf, Firefox, Waterfox, Floorp, Zen, Mullvad Browser, Chrome, Edge, Brave, Vivaldi, Opera and Opera GX.
+- Imports sign-ins, history and bookmarks from LibreWolf, Firefox, Waterfox, Floorp, Zen, Mullvad Browser, Chrome, Edge, Brave, Vivaldi, Opera and Opera GX. The report says exactly what came over and why anything didn't. Chrome 127 and later lock their sign-in cookies so that only Chrome can read them (App-Bound Encryption), so no other browser can import those; history and bookmarks still come over. Saved passwords are counted but not imported, because Brust has no password store.
 - Split view shows two tabs side by side, with a draggable divider.
 - Hover over a tab to see a preview of the page.
 - Sign in with Google, Apple, Microsoft, Discord and other accounts in a proper popup window, as on any other browser.
@@ -74,7 +77,9 @@ On first run, Brust asks whether to install itself for your user. Installing add
 
 ## How it works
 
-The browser itself, meaning the window, tabs, settings, VPN, importer and privacy features, is written in Rust. Web pages are drawn by Microsoft Edge WebView2, which is the Chromium engine that ships with Windows. Writing a new web engine from scratch is a project of many years, so Brust uses the one already on every Windows PC.
+The browser itself, meaning the window, tabs, settings, VPN, importer and privacy features, is written in Rust. Web pages are drawn by Microsoft Edge WebView2, which is the Chromium engine that ships with Windows and keeps itself updated with Edge's security fixes.
+
+Other engines were considered. Servo is written in Rust and embeddable, but many everyday sites still don't work in it. Gecko (Firefox's engine) has no supported way to embed it in another app any more. Chromium through CEF would mean shipping and patching a 200 MB engine with every release. WebView2 gives the same Chromium compatibility with a 4 MB download, so Brust stays on it.
 
 ## Building from source
 

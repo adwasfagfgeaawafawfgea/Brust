@@ -1,0 +1,11 @@
+[build]
+target = "x86_64-pc-windows-gnullvm"
+
+[target.x86_64-pc-windows-gnullvm]
+linker = "x86_64-w64-mingw32-clang"
+rustflags = ["-C", "link-arg=-Wl,--delayload=WebView2Loader.dll", "-C", "link-arg=-ldelayimp"]
+
+[env]
+ED_WINDRES = "x86_64-w64-mingw32-windres"
+CC_x86_64_pc_windows_gnullvm = "x86_64-w64-mingw32-clang"
+AR_x86_64_pc_windows_gnullvm = "llvm-ar"
